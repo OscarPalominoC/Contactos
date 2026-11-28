@@ -23,6 +23,7 @@ const ENLACES: Enlace[] = [
   { a: "/soat", texto: "SOAT", permiso: "revisiones.view_soat" },
   { a: "/llamadas", texto: "Llamadas", permiso: "llamadas.view_llamadartm" },
   { a: "/catalogos", texto: "Marcas y líneas", permiso: "vehiculos.view_marca" },
+  { a: "/sarlaft", texto: "SARLAFT", permiso: "contactos.exportar_sarlaft" },
   { a: "/usuarios", texto: "Usuarios", permiso: "cuentas.view_usuario" },
 ];
 

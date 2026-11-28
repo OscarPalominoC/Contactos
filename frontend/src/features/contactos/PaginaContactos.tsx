@@ -145,7 +145,7 @@ export function PaginaContactos() {
       <Tarjeta>
         <div role="search" className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           <CampoTexto
-            etiqueta="Buscar por documento o nombre"
+            etiqueta="Buscar por documento, nombre o placa"
             type="search"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}

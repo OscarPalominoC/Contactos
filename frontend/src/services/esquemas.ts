@@ -42,9 +42,37 @@ export type Yo = z.infer<typeof yoSchema>;
 
 export const accesoSchema = z.object({ access: texto, expira_en: z.number() });
 
+/** Campos de la planilla SARLAFT del contacto (con valor por defecto para respuestas anteriores). */
+const textoSarlaft = z.string().default("");
+export const camposSarlaftContacto = {
+  tipo_documento: textoSarlaft,
+  nombres: textoSarlaft,
+  apellidos: textoSarlaft,
+  fecha_nacimiento: z.string().nullable().default(null),
+  lugar_nacimiento: textoSarlaft,
+  pais: textoSarlaft,
+  departamento: textoSarlaft,
+  ciudad: textoSarlaft,
+  ciiu: textoSarlaft,
+  moneda_extranjera: textoSarlaft,
+  cuenta1_tipo: textoSarlaft,
+  cuenta1_numero: textoSarlaft,
+  cuenta1_banco: textoSarlaft,
+  cuenta2_tipo: textoSarlaft,
+  cuenta2_numero: textoSarlaft,
+  cuenta2_banco: textoSarlaft,
+  cuenta3_tipo: textoSarlaft,
+  cuenta3_numero: textoSarlaft,
+  cuenta3_banco: textoSarlaft,
+  declara_origen_fondos: textoSarlaft,
+  declara_info_incompleta: textoSarlaft,
+  sarlaft_faltantes: z.array(texto).default([]),
+};
+
 export const contactoSchema = z.object({
   nip: texto,
   nombre: texto,
+  ...camposSarlaftContacto,
   telefono: texto,
   celular: texto,
   dia_nac: z.number().nullable(),
@@ -65,9 +93,11 @@ export type Contacto = z.infer<typeof contactoSchema>;
 
 export const motoSchema = z.object({
   placa: texto,
+  tipo_vehiculo: z.string().default(""),
   marca: texto,
   modelo: texto,
   linea: texto,
+  cilindraje: z.number().nullable().default(null),
   nip_contacto: texto,
   nombre_contacto: z.string().nullable().optional(),
   nro_soat: texto,
@@ -80,6 +110,12 @@ export const motoSchema = z.object({
   ...auditoria,
 });
 export type Moto = z.infer<typeof motoSchema>;
+
+/** GET /contactos/sarlaft/opciones: valores permitidos por campo y campos obligatorios. */
+export const opcionesSarlaftSchema = z
+  .object({ obligatorios: z.array(texto) })
+  .catchall(z.array(texto));
+export type OpcionesSarlaft = z.infer<typeof opcionesSarlaftSchema>;
 
 export const marcaSchema = z.object({ codigo: texto, nombre: texto });
 export type Marca = z.infer<typeof marcaSchema>;
@@ -97,6 +133,9 @@ export const revisionSchema = z.object({
   certificado: texto,
   placa: texto,
   ...propietario,
+  presentante_nip: z.string().nullable().optional(),
+  presentante_nombre: z.string().nullable().optional(),
+  persona_sarlaft_nip: z.string().nullable().optional(),
   soat: texto,
   fecha_soat: textoNulo,
   fecha_venc_soat: textoNulo,
@@ -149,11 +188,49 @@ export type LlamadaCumpleanos = z.infer<typeof llamadaCumpleanosSchema>;
 export const llamadaPlacaSchema = z.object({ id: texto, fecha: textoNulo, placa: texto, ...llamadaBase });
 export type LlamadaPlaca = z.infer<typeof llamadaPlacaSchema>;
 
+export const ESTADOS_ABONO = ["activo", "usado", "anulado"] as const;
+export const abonoSchema = z.object({
+  consecutivo: z.number(),
+  fecha: texto,
+  tipo: z.enum(["rtm", "soat"]),
+  tipo_nombre: texto,
+  placa: texto,
+  nip_contacto: texto,
+  nombre_cliente: texto,
+  cedula: texto,
+  tipo_vehiculo: texto,
+  valor: z.number(),
+  valor_letras: texto,
+  estado: z.enum(ESTADOS_ABONO),
+  estado_nombre: texto,
+  usado_en: textoNulo,
+  usado_por: texto,
+  observacion_uso: texto,
+  revision: textoNulo,
+  soat: textoNulo,
+  anulado_en: textoNulo,
+  anulado_por: texto,
+  motivo_anulacion: texto,
+  ...auditoria,
+});
+export type Abono = z.infer<typeof abonoSchema>;
+
+export const reciboAbonoSchema = z.object({
+  empresa: z.object({ nombre: texto, nit: texto, direccion: texto, ciudad: texto, telefonos: texto, celular: texto }),
+  leyenda: texto,
+  abono: abonoSchema,
+  valor_soat: z.number().nullable(),
+  valor_rtm: z.number().nullable(),
+  total: z.number(),
+});
+export type ReciboAbono = z.infer<typeof reciboAbonoSchema>;
+
 export const fichaSchema = z.object({
   contacto: contactoSchema,
   motos: z.array(motoSchema),
   revisiones: z.array(revisionSchema),
   soats: z.array(soatSchema),
+  abonos: z.array(abonoSchema).default([]),
   llamadas_cumpleanos: z.array(llamadaCumpleanosSchema),
   llamadas_rtm: z.array(llamadaPlacaSchema),
   llamadas_soat: z.array(llamadaPlacaSchema),

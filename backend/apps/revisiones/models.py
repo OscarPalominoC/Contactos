@@ -41,6 +41,15 @@ class Revision(Auditable):
     moto = models.ForeignKey(
         "vehiculos.Moto", on_delete=models.PROTECT, db_constraint=False, db_column="placa", related_name="revisiones"
     )
+    presentante = models.ForeignKey(
+        "contactos.Contacto",
+        on_delete=models.PROTECT,
+        db_column="nip_presentante",
+        related_name="rtm_presentadas",
+        null=True,
+        blank=True,
+        help_text="Quien trajo la moto, si no es el propietario. El SARLAFT se toma a esta persona.",
+    )
     nro_autodeclaracion_runt = models.CharField(max_length=50, blank=True, default="")
     nro_solicitud_runt = models.CharField(max_length=50, blank=True, default="")
     nro_certificado_runt = models.CharField(max_length=50, blank=True, default="")
@@ -61,6 +70,11 @@ class Revision(Auditable):
     @property
     def estado_actual(self) -> str:
         return estado_calculado(self.estado, self.fecha_venc_certificado)
+
+    @property
+    def persona_sarlaft_id(self) -> str:
+        """Documento de la persona a la que se le toma el SARLAFT: el presentante o, si no hay, el propietario."""
+        return self.presentante_id or self.moto.contacto_id
 
 
 class Soat(Auditable):

@@ -130,7 +130,7 @@ async function avanzarYComprobar(ruta: string) {
 }
 
 const casos: [string, () => ReactElement, string, string | null, string][] = [
-  ["Contactos", () => <PaginaContactos />, "/contactos", "Buscar por documento o nombre", "/contactos"],
+  ["Contactos", () => <PaginaContactos />, "/contactos", "Buscar por documento, nombre o placa", "/contactos"],
   ["Motos", () => <PaginaMotos />, "/motos", "Buscar por placa", "/motos"],
   ["Revisiones RTM", () => <PaginaRevisiones />, "/revisiones", "Buscar por placa o certificado", "/revisiones"],
   ["SOAT", () => <PaginaSoat />, "/soats", "Buscar por placa o póliza", "/soat"],
@@ -154,7 +154,7 @@ describe("Paginación", () => {
 
   it("cambiar la búsqueda vuelve a la página 1", async () => {
     renderizar(<PaginaContactos />);
-    const campo = screen.getByLabelText("Buscar por documento o nombre");
+    const campo = screen.getByLabelText("Buscar por documento, nombre o placa");
     await userEvent.type(campo, "abc");
     await avanzarYComprobar("/contactos");
     await userEvent.type(campo, "d");

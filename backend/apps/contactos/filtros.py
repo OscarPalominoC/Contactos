@@ -7,6 +7,7 @@ incluso si el rango cruza el fin de año. Un rango de 365 días o más trae a to
 empresa una RTM o un SOAT en los últimos N años (sin contar documentos anulados ni duplicados).
 """
 
+import re
 from datetime import date
 from typing import Any
 
@@ -17,6 +18,11 @@ from rest_framework.exceptions import ValidationError
 
 from apps.contactos.models import ESTADOS_CONTACTO, MESES, Contacto
 from apps.revisiones.models import ESTADOS_MANUALES, Revision, Soat
+from apps.vehiculos.models import Moto
+from apps.vehiculos.serializers import normalizar_placa
+
+# Inicio de placa: al menos 3 caracteres, con letras (una búsqueda solo con números es por documento).
+PATRON_PLACA = re.compile(r"(?=.*[A-Z])[A-Z0-9]{3,6}")
 
 ANOS_FIDELIDAD = range(1, 6)
 
@@ -33,7 +39,7 @@ class FiltroContactos(django_filters.FilterSet):  # type: ignore[misc]
     estado = django_filters.ChoiceFilter(choices=ESTADOS_CONTACTO)
     mes_nac = django_filters.ChoiceFilter(choices=MESES)
     dia_nac = django_filters.NumberFilter()
-    q = django_filters.CharFilter(method="buscar", help_text="Busca por documento o nombre.")
+    q = django_filters.CharFilter(method="buscar", help_text="Busca por documento, nombre o placa.")
     contactar_cumpleanos = django_filters.BooleanFilter()
     contactar_soat = django_filters.BooleanFilter()
     contactar_rtm = django_filters.BooleanFilter()
@@ -108,4 +114,9 @@ class FiltroContactos(django_filters.FilterSet):  # type: ignore[misc]
             return queryset
         if valor.isdigit():
             return queryset.filter(nip__startswith=valor)
-        return queryset.filter(Q(nombre__icontains=valor) | Q(nip__istartswith=valor))
+        coincide = Q(nombre__icontains=valor) | Q(nip__istartswith=valor)
+        placa = normalizar_placa(valor)
+        if PATRON_PLACA.fullmatch(placa):
+            # Exists y no JOIN: un cliente con varias motos que coinciden aparece una sola vez.
+            coincide |= Q(Exists(Moto.objects.filter(contacto_id=OuterRef("pk"), placa__startswith=placa)))
+        return queryset.filter(coincide)

@@ -39,11 +39,37 @@ class Contacto(Auditable):
     contactar_soat = models.BooleanField("desea ser contactado para SOAT", default=True, db_index=True)
     contactar_rtm = models.BooleanField("desea ser contactado para RTM", default=True, db_index=True)
 
+    # Formato de la planilla SARLAFT de contrapartes (listas en apps.contactos.sarlaft_listas).
+    tipo_documento = models.CharField("tipo de documento", max_length=60, blank=True, default="")
+    nombres = models.CharField(max_length=150, blank=True, default="")
+    apellidos = models.CharField(max_length=150, blank=True, default="")
+    fecha_nacimiento = models.DateField("fecha de nacimiento", null=True, blank=True)
+    lugar_nacimiento = models.CharField("lugar de nacimiento", max_length=60, blank=True, default="")
+    pais = models.CharField("país", max_length=60, blank=True, default="")
+    departamento = models.CharField(max_length=80, blank=True, default="")
+    ciudad = models.CharField(max_length=100, blank=True, default="")
+    ciiu = models.CharField("actividad económica (CIIU)", max_length=255, blank=True, default="")
+    moneda_extranjera = models.CharField(
+        "operaciones en moneda extranjera o activos virtuales", max_length=2, blank=True, default=""
+    )
+    cuenta1_tipo = models.CharField("cuenta 1 - tipo", max_length=20, blank=True, default="")
+    cuenta1_numero = models.CharField("cuenta 1 - número", max_length=40, blank=True, default="")
+    cuenta1_banco = models.CharField("cuenta 1 - banco", max_length=100, blank=True, default="")
+    cuenta2_tipo = models.CharField("cuenta 2 - tipo", max_length=20, blank=True, default="")
+    cuenta2_numero = models.CharField("cuenta 2 - número", max_length=40, blank=True, default="")
+    cuenta2_banco = models.CharField("cuenta 2 - banco", max_length=100, blank=True, default="")
+    cuenta3_tipo = models.CharField("cuenta 3 - tipo", max_length=20, blank=True, default="")
+    cuenta3_numero = models.CharField("cuenta 3 - número", max_length=40, blank=True, default="")
+    cuenta3_banco = models.CharField("cuenta 3 - banco", max_length=100, blank=True, default="")
+    declara_origen_fondos = models.CharField("declara origen lícito de fondos", max_length=2, blank=True, default="")
+    declara_info_incompleta = models.CharField("declara información incompleta", max_length=2, blank=True, default="")
+
     class Meta:
         db_table = "contactos_contacto"
         ordering = ["nombre"]
         verbose_name = "contacto"
         verbose_name_plural = "contactos"
+        permissions = [("exportar_sarlaft", "Puede exportar la planilla SARLAFT")]
         indexes = [
             GinIndex(name="contacto_nombre_trgm", fields=["nombre"], opclasses=["gin_trgm_ops"]),
             models.Index(fields=["mes_nac", "dia_nac"], name="contacto_cumple_idx"),

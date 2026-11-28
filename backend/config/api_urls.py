@@ -14,6 +14,7 @@ from apps.comun.views_respaldo import (
     VistaSubirRespaldo,
     VistaValidarRutaRespaldo,
 )
+from apps.abonos.views import AbonoViewSet
 from apps.contactos.views import ContactoViewSet
 from apps.cuentas.views import UsuarioViewSet
 from apps.llamadas.views import LlamadaCumpleanosViewSet, LlamadaRtmViewSet, LlamadaSoatViewSet
@@ -31,6 +32,7 @@ router.register("llamadas-cumpleanos", LlamadaCumpleanosViewSet, basename="llama
 router.register("llamadas-rtm", LlamadaRtmViewSet, basename="llamadas-rtm")
 router.register("llamadas-soat", LlamadaSoatViewSet, basename="llamadas-soat")
 router.register("usuarios", UsuarioViewSet, basename="usuarios")
+router.register("abonos", AbonoViewSet, basename="abonos")
 
 urlpatterns = [
     path("auth/", include("apps.cuentas.urls")),

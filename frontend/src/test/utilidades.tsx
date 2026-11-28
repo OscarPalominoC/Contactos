@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, type RenderOptions } from "@testing-library/react";
+import { render, within, type RenderOptions } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactElement, ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -68,6 +69,11 @@ export const YO_ADMIN = {
     "llamadas.add_llamadasoat",
     "llamadas.change_llamadasoat",
     "cuentas.view_usuario",
+    "contactos.exportar_sarlaft",
+    "abonos.view_abono",
+    "abonos.add_abono",
+    "abonos.usar_abono",
+    "abonos.anular_abono",
   ],
 };
 
@@ -88,10 +94,94 @@ export const CONTACTO = {
   contactar_cumpleanos: true,
   contactar_soat: true,
   contactar_rtm: true,
+  tipo_documento: "Cédula de ciudadanía",
+  nombres: "CLIENTE",
+  apellidos: "DE PRUEBA",
+  fecha_nacimiento: null,
+  lugar_nacimiento: "Colombia",
+  pais: "Colombia",
+  departamento: "Santander",
+  ciudad: "Barrancabermeja",
+  ciiu: "",
+  moneda_extranjera: "No",
+  cuenta1_tipo: "",
+  cuenta1_numero: "",
+  cuenta1_banco: "",
+  cuenta2_tipo: "",
+  cuenta2_numero: "",
+  cuenta2_banco: "",
+  cuenta3_tipo: "",
+  cuenta3_numero: "",
+  cuenta3_banco: "",
+  declara_origen_fondos: "si",
+  declara_info_incompleta: "si",
+  sarlaft_faltantes: [] as string[],
   creado_en: null,
   actualizado_en: null,
   creado_por: "",
   actualizado_por: "",
+};
+
+/** Contacto del sistema anterior: sin datos SARLAFT. */
+export const CONTACTO_LEGADO = {
+  ...CONTACTO,
+  nip: "1000000009",
+  nombre: "CLIENTE ANTIGUO",
+  tipo_documento: "",
+  nombres: "",
+  apellidos: "",
+  lugar_nacimiento: "",
+  moneda_extranjera: "",
+  declara_origen_fondos: "",
+  declara_info_incompleta: "",
+  sarlaft_faltantes: [
+    "tipo_documento",
+    "nombres",
+    "apellidos",
+    "lugar_nacimiento",
+    "moneda_extranjera",
+    "declara_origen_fondos",
+    "declara_info_incompleta",
+  ],
+};
+
+/** Llena los campos obligatorios del SARLAFT dentro de un contenedor (diálogo o grupo). */
+export async function llenarSarlaft(contenedor: HTMLElement, nombres = "nueva", apellidos = "persona") {
+  const en = within(contenedor);
+  await userEvent.selectOptions(await en.findByLabelText(/Tipo de documento/), "Cédula de ciudadanía");
+  // Pegar (y no teclear letra por letra) mantiene los eventos de cambio y evita que la prueba pase de 5 s con cobertura.
+  await userEvent.click(en.getByLabelText(/^Nombres/));
+  await userEvent.paste(nombres);
+  await userEvent.click(en.getByLabelText(/^Apellidos/));
+  await userEvent.paste(apellidos);
+  await userEvent.selectOptions(en.getByLabelText(/Lugar de nacimiento/), "Colombia");
+  await userEvent.selectOptions(en.getByLabelText(/moneda extranjera/), "No");
+  await userEvent.selectOptions(en.getByLabelText(/origen de fondos/), "si");
+  await userEvent.selectOptions(en.getByLabelText(/información incompleta/), "si");
+}
+
+/** Listas permitidas (recortadas) de GET /contactos/sarlaft/opciones. */
+export const OPCIONES_SARLAFT = {
+  tipo_documento: ["Cédula de ciudadanía", "Cédula de extranjería", "Pasaporte"],
+  lugar_nacimiento: ["Colombia", "Venezuela", "Otro"],
+  pais: ["Colombia", "Venezuela", "Otro"],
+  departamento: ["Antioquia", "Santander"],
+  ciiu: ["4520 - Mantenimiento y reparación de vehículos automotores", "4923 - Transporte de carga por carretera"],
+  moneda_extranjera: ["Sí", "No"],
+  declara_origen_fondos: ["si", "no"],
+  declara_info_incompleta: ["si", "no"],
+  cuenta1_tipo: ["Ahorros", "Corriente", "AFC"],
+  cuenta2_tipo: ["Ahorros", "Corriente", "AFC"],
+  cuenta3_tipo: ["Ahorros", "Corriente", "AFC"],
+  obligatorios: [
+    "tipo_documento",
+    "nombres",
+    "apellidos",
+    "lugar_nacimiento",
+    "moneda_extranjera",
+    "declara_origen_fondos",
+    "declara_info_incompleta",
+  ],
 };
 
 export function paginado<T>(datos: T[], total = datos.length) {

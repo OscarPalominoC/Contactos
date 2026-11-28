@@ -86,6 +86,40 @@ services:
       retries: 3
       start_period: 5s
 
+  # Pruebas del backend (no arranca con `up`): docker compose --profile pruebas run --rm pruebas-backend
+  pruebas-backend:
+    profiles: [ "pruebas" ]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: backend-pruebas
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ./backend/.env
+    environment:
+      ENVIRONMENT: local
+      DEBUG: "false"
+      DATABASE_URL: postgres://check_app:${DB_PASSWORD:-anWYoYdg2YBGup3g9L-ykdqozKCKaJ19}@db:5432/check_contactos
+      ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+    volumes:
+      # Código en vivo: el ciclo TDD no necesita reconstruir la imagen
+      - ./backend:/app/backend
+      - ./CONTACTOS_recuperado_2026-11-07.sql:/data/CONTACTOS_recuperado_2026-11-07.sql:ro
+
+  # Pruebas del frontend (vitest, eslint, tsc): docker compose --profile pruebas run --rm pruebas-frontend
+  pruebas-frontend:
+    profiles: [ "pruebas" ]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: frontend-pruebas
+    volumes:
+      # Código en vivo; node_modules queda el de la imagen (Linux), no el de Windows
+      - ./frontend:/app
+      - /app/node_modules
+
 volumes:
   check_pg_data:
   check_backend_keys:

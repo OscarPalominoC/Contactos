@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Pencil, Plus, Search } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Loader2, Pencil, Plus, Search, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -18,6 +18,8 @@ import { obtener } from "../../services/recursos";
 import { useLista } from "../../utils/consultas";
 import { formatearDocumento, formatearFecha, formatearFechaHora, formatearTelefono } from "../../utils/formatters";
 import { MINIMO_BUSQUEDA, useRetardo, useTitulo } from "../../utils/hooks";
+import { FormularioRevision } from "../revisiones/FormularioRevision";
+import { FormularioSoat } from "../soat/FormularioSoat";
 import { FormularioMotoDialogo } from "./FormularioMoto";
 
 export function PaginaMotos() {
@@ -109,6 +111,8 @@ export function PaginaDetalleMoto() {
   const { placa = "" } = useParams();
   const { puede } = useSesion();
   const [editando, setEditando] = useState(false);
+  const [nuevaRtm, setNuevaRtm] = useState(false);
+  const [nuevoSoat, setNuevoSoat] = useState(false);
   useTitulo(`Moto ${placa}`);
   const moto = useQuery({ queryKey: ["motos", placa], queryFn: ({ signal }) => obtener(`/motos/${placa}`, motoSchema, signal) });
   const revisiones = useLista("revisiones", revisionSchema, { placa }, 10);
@@ -134,11 +138,23 @@ export function PaginaDetalleMoto() {
         titulo={`Moto ${datos.placa}`}
         descripcion={`${datos.marca} ${datos.linea} ${datos.modelo}`.trim()}
         acciones={
-          puede("vehiculos.change_moto") && (
-            <Boton onClick={() => setEditando(true)} icono={<Pencil aria-hidden="true" size={18} />}>
-              Editar moto
-            </Boton>
-          )
+          <div className="flex flex-wrap gap-2">
+            {puede("revisiones.add_revision") && (
+              <Boton variante="secundario" onClick={() => setNuevaRtm(true)} icono={<ClipboardCheck aria-hidden="true" size={18} />}>
+                Agregar RTM
+              </Boton>
+            )}
+            {puede("revisiones.add_soat") && (
+              <Boton variante="secundario" onClick={() => setNuevoSoat(true)} icono={<ShieldCheck aria-hidden="true" size={18} />}>
+                Agregar SOAT
+              </Boton>
+            )}
+            {puede("vehiculos.change_moto") && (
+              <Boton onClick={() => setEditando(true)} icono={<Pencil aria-hidden="true" size={18} />}>
+                Editar moto
+              </Boton>
+            )}
+          </div>
         }
       />
       <div className="flex flex-col gap-6">
@@ -215,6 +231,8 @@ export function PaginaDetalleMoto() {
         </Tarjeta>
       </div>
       <FormularioMotoDialogo moto={editando ? datos : undefined} alCerrar={() => setEditando(false)} />
+      <FormularioRevision revision={nuevaRtm ? null : undefined} placaFija={datos.placa} alCerrar={() => setNuevaRtm(false)} />
+      <FormularioSoat soat={nuevoSoat ? null : undefined} placaFija={datos.placa} alCerrar={() => setNuevoSoat(false)} />
     </>
   );
 }

@@ -122,9 +122,9 @@ describe("Listados solo de búsqueda", () => {
     expect(screen.getByRole("button", { name: "Nuevo contacto" })).toBeInTheDocument();
     expect(rutasPedidas()).not.toContain("/contactos");
 
-    await userEvent.type(screen.getByLabelText("Buscar por documento o nombre"), "cl");
+    await userEvent.type(screen.getByLabelText("Buscar por documento, nombre o placa"), "cl");
     expect(rutasPedidas()).not.toContain("/contactos");
-    await userEvent.type(screen.getByLabelText("Buscar por documento o nombre"), "i");
+    await userEvent.type(screen.getByLabelText("Buscar por documento, nombre o placa"), "i");
     const enlace = await screen.findByRole("link", { name: "CLIENTE DE PRUEBA" });
     expect(enlace).toHaveAttribute("href", `/contactos/${CONTACTO.nip}`);
     expect(ultimosParametros("/contactos")["filter[q]"]).toBe("cli");
@@ -141,7 +141,7 @@ describe("Listados solo de búsqueda", () => {
       data: ruta === "/contactos" ? paginado([CONTACTO, SIN_CORREO]) : paginado([]),
     }));
     renderizar(<PaginaContactos />);
-    await userEvent.type(await screen.findByLabelText("Buscar por documento o nombre"), "cli");
+    await userEvent.type(await screen.findByLabelText("Buscar por documento, nombre o placa"), "cli");
     const tabla = await screen.findByRole("table");
     await within(tabla).findByRole("link", { name: "CLIENTE DE PRUEBA" });
     expect(within(tabla).getByRole("columnheader", { name: /Correo/ })).toBeInTheDocument();

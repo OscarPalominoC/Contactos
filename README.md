@@ -86,14 +86,26 @@ Los usuarios ingresan con su documento y la clave temporal de `CREDENCIALES_TEMP
 
 ## Verificación
 
+Las pruebas corren en Docker (sirven igual en cualquier equipo). Los servicios de pruebas están en el perfil `pruebas` y no arrancan con `up`; montan el código en vivo, así que no hace falta reconstruir para cada cambio:
+
 | Comando | Resultado esperado |
 |---|---|
-| `cd backend && .venv/Scripts/python.exe -m pytest` | 126 pruebas, cobertura ≥ 85 % (actual 97 %) |
+| `docker compose --profile pruebas run --rm pruebas-backend` | pytest: 466 pruebas, cobertura ≥ 85 % (actual 95 %) |
+| `docker compose --profile pruebas run --rm pruebas-backend sh -c "ruff check apps tests && mypy apps"` | sin hallazgos |
+| `docker compose --profile pruebas run --rm pruebas-frontend sh -c "npm run test:cov && npm run lint && npx tsc -b"` | vitest: 250 pruebas, cobertura ≥ 85 % (actual 94 % líneas); sin errores |
+
+Para una sola prueba: `docker compose --profile pruebas run --rm pruebas-backend pytest tests/test_abonos.py --no-cov`. Si cambia `requirements*.txt` o `package.json`, reconstruya con `docker compose --profile pruebas build`.
+
+Verificación local (sin Docker), como antes:
+
+| Comando | Resultado esperado |
+|---|---|
+| `cd backend && .venv/Scripts/python.exe -m pytest` | cobertura ≥ 85 % |
 | `.venv/Scripts/ruff.exe check apps config tests` | sin hallazgos |
 | `.venv/Scripts/bandit.exe -r apps config` | sin hallazgos |
 | `.venv/Scripts/pip-audit.exe -r requirements.txt` | sin vulnerabilidades conocidas |
 | `ENVIRONMENT=production DEBUG=False manage.py check --deploy` | solo el aviso de HSTS preload (requiere HTTPS) |
-| `cd frontend && npm run test:cov` | 68 pruebas, cobertura ≥ 85 % (actual 94 % líneas) |
+| `cd frontend && npm run test:cov` | cobertura ≥ 85 % |
 | `npm run lint && npm run typecheck && npm run build` | sin errores |
 | `npm audit --audit-level=high` | 0 vulnerabilidades |
 
@@ -133,5 +145,6 @@ logs/                informes de importación (sin datos personales)
 - Las claves del sistema legado **no se migraron**. Cada cuenta tiene una clave temporal aleatoria con hash Argon2id y debe cambiarse en el primer ingreso (mínimo 12 caracteres, distinta del documento y del nombre, sin repetir las últimas 3).
 - 5 intentos fallidos bloquean la combinación usuario + IP durante 1 hora (django-axes); el administrador lo levanta reiniciando la clave.
 - El token de acceso dura 5 minutos y vive solo en memoria del navegador; el de refresco va en cookie HttpOnly con rotación y lista negra, y exige el token CSRF.
-- No existe ninguna exportación ni descarga de listados (regla RN-12).
+- No existe ninguna exportación ni descarga de listados (regla RN-12), con dos excepciones aprobadas por la empresa el 2026-11-28, ambas auditadas: el **recibo de abono** imprimible y la **planilla SARLAFT** (solo el administrador). La prueba `test_sin_rutas_de_exportacion` lleva la lista de rutas permitidas; cualquier otra ruta de exportación la hace fallar.
+- La planilla SARLAFT diligenciada (`*.xlsx` en la raíz) tiene datos personales: está fuera de Git y de las imágenes de Docker. La plantilla del repositorio (`backend/apps/contactos/plantillas/sarlaft.xlsx`) no tiene datos de clientes; se regenera con `python scripts/generar_plantilla_sarlaft.py "<planilla>.xlsx"`.
 - `.env`, claves RSA, `.pgdata`, `.secrets`, respaldos, dumps `.sql` y `CREDENCIALES_TEMPORALES.md` están fuera de Git.

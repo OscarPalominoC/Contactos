@@ -9,7 +9,12 @@ export interface ProblemDetail {
   detail: string;
   instance?: string;
   request_id?: string;
-  errors?: Record<string, string[]>;
+  /** Mensajes por campo; un campo anidado (p. ej. `presentante`) trae otro mapa campo → mensajes. */
+  errors?: Record<string, string[] | Record<string, string[]>>;
+}
+
+function unir(mensajes: unknown): string {
+  return Array.isArray(mensajes) ? mensajes.join(" ") : String(mensajes);
 }
 
 /** Error normalizado al formato RFC 7807 para toda la aplicación. */
@@ -29,9 +34,18 @@ export class ApiError extends Error {
   erroresDeCampo(): Record<string, string> {
     const salida: Record<string, string> = {};
     for (const [campo, mensajes] of Object.entries(this.problema.errors ?? {})) {
-      salida[campo] = Array.isArray(mensajes) ? mensajes.join(" ") : String(mensajes);
+      if (mensajes && typeof mensajes === "object" && !Array.isArray(mensajes)) continue; // anidado: erroresAnidados()
+      salida[campo] = unir(mensajes);
     }
     return salida;
+  }
+
+  /** Errores de un objeto anidado (campo → mensaje); un mensaje general del objeto queda en `general`. */
+  erroresAnidados(campo: string): Record<string, string> {
+    const valor = this.problema.errors?.[campo];
+    if (valor === undefined) return {};
+    if (Array.isArray(valor)) return { general: unir(valor) };
+    return Object.fromEntries(Object.entries(valor).map(([c, m]) => [c, unir(m)]));
   }
 }
 

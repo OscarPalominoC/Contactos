@@ -15,6 +15,7 @@ import { ApiError } from "../services/apiClient";
 import { evaluarClave, nivelFortaleza } from "../features/auth/PaginaCambioClave";
 import { erroresZod, nulo } from "../features/formulario";
 import { formularioContactoSchema, cuerpoContacto } from "../features/contactos/esquemas";
+import { VACIO_SARLAFT } from "../features/contactos/sarlaft";
 import { paginado, renderizar } from "./utilidades";
 
 describe("Boton", () => {
@@ -228,12 +229,17 @@ describe("Reglas de la nueva clave", () => {
 describe("Esquemas de formulario", () => {
   it("normaliza y valida el contacto", () => {
     const valido = formularioContactoSchema.parse({
+      ...VACIO_SARLAFT,
       nip: " 1 234 567 ",
-      nombre: "Ana",
+      tipo_documento: "Cédula de ciudadanía",
+      nombres: "Ana",
+      apellidos: "Ruiz",
+      lugar_nacimiento: "Colombia",
+      moneda_extranjera: "No",
+      declara_origen_fondos: "si",
+      declara_info_incompleta: "si",
       telefono: "",
       celular: "300 123 4567",
-      correo: "",
-      direccion: "",
       dia_nac: "15",
       mes_nac: "5",
       estado: "habilitado",
@@ -246,10 +252,11 @@ describe("Esquemas de formulario", () => {
     const febrero = formularioContactoSchema.safeParse({ ...valido, dia_nac: "31", mes_nac: "2" });
     expect(febrero.success).toBe(false);
     expect(cuerpoContacto({ ...valido, dia_nac: "", mes_nac: "" }, true)).not.toHaveProperty("nip");
-    const invalido = formularioContactoSchema.safeParse({ ...valido, correo: "no", dia_nac: "40", nombre: "a" });
+    expect(cuerpoContacto(valido, false)).not.toHaveProperty("nombre");
+    const invalido = formularioContactoSchema.safeParse({ ...valido, correo: "no", dia_nac: "40", nombres: "" });
     expect(invalido.success).toBe(false);
     if (!invalido.success) {
-      expect(Object.keys(erroresZod(invalido.error)).sort()).toEqual(["correo", "dia_nac", "nombre"]);
+      expect(Object.keys(erroresZod(invalido.error)).sort()).toEqual(["correo", "dia_nac", "nombres"]);
     }
   });
 

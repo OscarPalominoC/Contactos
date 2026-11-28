@@ -1,6 +1,5 @@
 import { Ban, Pencil, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { z } from "zod";
 
 import { useSesion } from "../../app/sesion";
 import { Boton } from "../../components/ui/Boton";
@@ -12,106 +11,11 @@ import { InsigniaDocumento } from "../../components/ui/Insignias";
 import { EncabezadoPagina, Tarjeta } from "../../components/ui/Pagina";
 import { TablaPaginada, type Columna } from "../../components/ui/TablaPaginada";
 import { soatSchema, type Soat } from "../../services/esquemas";
-import { useAccion, useGuardar, useLista } from "../../utils/consultas";
-import { formatearFecha, hoyBogota, normalizarPlaca } from "../../utils/formatters";
+import { useAccion, useLista } from "../../utils/consultas";
+import { formatearFecha } from "../../utils/formatters";
 import { MINIMO_BUSQUEDA, useRetardo, useTitulo } from "../../utils/hooks";
-import { DialogoFormulario, fechaOpcional, nulo, useFormulario } from "../formulario";
-import { OPCIONES_ESTADO_EDITABLE, OPCIONES_ESTADO_FILTRO, useFiltrosUrl } from "../revisiones/PaginaRevisiones";
-
-const ASEGURADORAS = ["MUNDIAL", "SURA", "PREVISORA", "SEGUROS BOLIVAR", "SEGUROS DEL ESTADO", "AXA COLPATRIA", "MAPFRE", "LIBERTY", "HDI", "SOLIDARIA"];
-
-const formularioSoatSchema = z.object({
-  numero: z.string().trim().min(1, "Escriba el número de la póliza."),
-  aseguradora: z.string().trim().min(2, "Escriba la aseguradora."),
-  placa: z
-    .string()
-    .transform(normalizarPlaca)
-    .pipe(z.string().regex(/^[A-Z0-9]{5,6}$/, "Escriba una placa válida, por ejemplo ABC12D.")),
-  fecha_soat: fechaOpcional.refine((v) => v !== "", "Indique la fecha de expedición."),
-  fecha_venc_soat: fechaOpcional,
-  estado: z.enum(["VIGENTE", "DUPLICADO"]),
-});
-type Valores = z.input<typeof formularioSoatSchema>;
-
-function FormularioSoat({ soat, alCerrar }: { soat: Soat | null | undefined; alCerrar: () => void }) {
-  const edicion = Boolean(soat);
-  const { valores, setValores, errores, cambiar, validar, erroresServidor } = useFormulario<Valores>({
-    numero: "",
-    aseguradora: "MUNDIAL",
-    placa: "",
-    fecha_soat: hoyBogota(),
-    fecha_venc_soat: "",
-    estado: "VIGENTE",
-  });
-  const guardar = useGuardar("soats", soatSchema, { id: soat?.soat, invalidar: ["tablero", "ficha"], alExito: alCerrar });
-  const { reset } = guardar;
-
-  useEffect(() => {
-    if (soat === undefined) return;
-    reset();
-    const [numero = "", aseguradora = ""] = soat ? [soat.soat.slice(0, soat.soat.lastIndexOf("-")), soat.aseguradora] : [];
-    setValores({
-      numero: soat ? numero : "",
-      aseguradora: soat ? aseguradora : "MUNDIAL",
-      placa: soat?.placa ?? "",
-      fecha_soat: soat ? (soat.fecha_soat ?? "") : hoyBogota(),
-      fecha_venc_soat: soat?.fecha_venc_soat ?? "",
-      estado: soat?.estado === "DUPLICADO" ? "DUPLICADO" : "VIGENTE",
-    });
-  }, [soat, setValores, reset]);
-
-  const enviar = () => {
-    const datos = validar(formularioSoatSchema);
-    if (!datos) return;
-    const cuerpo: Record<string, unknown> = {
-      fecha_soat: datos.fecha_soat,
-      fecha_venc_soat: nulo(datos.fecha_venc_soat),
-      estado: datos.estado,
-    };
-    if (!edicion) Object.assign(cuerpo, { numero: datos.numero, aseguradora: datos.aseguradora, placa: datos.placa });
-    guardar.mutate(cuerpo, { onError: erroresServidor });
-  };
-
-  return (
-    <DialogoFormulario
-      abierto={soat !== undefined}
-      titulo={edicion ? `Editar SOAT ${soat?.soat}` : "Registrar SOAT"}
-      alCerrar={alCerrar}
-      alEnviar={enviar}
-      enviando={guardar.isPending}
-      error={guardar.error}
-    >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <CampoTexto etiqueta="Número de póliza" value={valores.numero} onChange={cambiar("numero")} error={errores.numero} disabled={edicion} obligatorio />
-        <CampoTexto
-          etiqueta="Aseguradora"
-          value={valores.aseguradora}
-          onChange={cambiar("aseguradora")}
-          error={errores.aseguradora}
-          disabled={edicion}
-          list="aseguradoras"
-          obligatorio
-        />
-        <datalist id="aseguradoras">
-          {ASEGURADORAS.map((a) => (
-            <option key={a} value={a} />
-          ))}
-        </datalist>
-        <CampoTexto etiqueta="Placa" value={valores.placa} onChange={cambiar("placa")} error={errores.placa} disabled={edicion} obligatorio />
-        <CampoTexto etiqueta="Fecha de expedición" type="date" value={valores.fecha_soat} onChange={cambiar("fecha_soat")} error={errores.fecha_soat} obligatorio />
-        <CampoTexto
-          etiqueta="Fecha de vencimiento"
-          type="date"
-          value={valores.fecha_venc_soat}
-          onChange={cambiar("fecha_venc_soat")}
-          error={errores.fecha_venc_soat}
-          ayuda="Si la deja vacía se calcula a un año."
-        />
-        <CampoSeleccion etiqueta="Estado" value={valores.estado} onChange={cambiar("estado")} error={errores.estado} opciones={OPCIONES_ESTADO_EDITABLE} />
-      </div>
-    </DialogoFormulario>
-  );
-}
+import { FormularioSoat } from "./FormularioSoat";
+import { OPCIONES_ESTADO_FILTRO, useFiltrosUrl } from "../revisiones/PaginaRevisiones";
 
 export function PaginaSoat() {
   useTitulo("SOAT");

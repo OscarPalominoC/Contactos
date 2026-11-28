@@ -3,10 +3,11 @@ import { useEffect } from "react";
 import { z } from "zod";
 
 import { CampoSeleccion, CampoTexto } from "../../components/ui/Campos";
+import { Detalles } from "../../components/ui/Pagina";
 import { lineaSchema, marcaSchema, motoSchema, type Moto } from "../../services/esquemas";
 import { obtenerLista, parametrosLista } from "../../services/recursos";
 import { useGuardar } from "../../utils/consultas";
-import { normalizarPlaca } from "../../utils/formatters";
+import { formatearDocumento, formatearTelefono, normalizarPlaca } from "../../utils/formatters";
 import { DialogoFormulario, fechaOpcional, nulo, useFormulario } from "../formulario";
 
 export const formularioMotoSchema = z.object({
@@ -20,6 +21,11 @@ export const formularioMotoSchema = z.object({
     .string()
     .trim()
     .refine((v) => v === "" || /^\d{4}$/.test(v), "El modelo es el año de 4 dígitos."),
+  tipo_vehiculo: z.string(),
+  cilindraje: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 2000), "El cilindraje debe estar entre 1 y 2000 c.c."),
   nip_contacto: z.string().trim().min(3, "Escriba el documento del propietario."),
   fecha_venc_soat: fechaOpcional,
   fecha_venc_rtmg: fechaOpcional,
@@ -27,7 +33,32 @@ export const formularioMotoSchema = z.object({
 
 type Valores = z.input<typeof formularioMotoSchema>;
 
-const VACIO: Valores = { placa: "", marca: "", linea: "", modelo: "", nip_contacto: "", fecha_venc_soat: "", fecha_venc_rtmg: "" };
+const VACIO: Valores = {
+  placa: "",
+  tipo_vehiculo: "",
+  marca: "",
+  linea: "",
+  modelo: "",
+  cilindraje: "",
+  nip_contacto: "",
+  fecha_venc_soat: "",
+  fecha_venc_rtmg: "",
+};
+
+export const TIPOS_VEHICULO = [
+  { valor: "motocicleta", texto: "Motocicleta" },
+  { valor: "motocarro", texto: "Motocarro" },
+  { valor: "cuatrimoto", texto: "Cuatrimoto" },
+  { valor: "ciclomotor", texto: "Ciclomotor" },
+  { valor: "mototriciclo", texto: "Mototriciclo" },
+];
+
+/** Cliente al que se le agrega la moto desde su ficha: sus datos se muestran, no se editan. */
+export interface ClienteMoto {
+  nip: string;
+  nombre: string;
+  celular: string;
+}
 
 /** Marcas y líneas dependientes: las líneas se filtran por la marca elegida. */
 export function useCatalogoMarcas(marcaNombre: string) {
@@ -57,10 +88,12 @@ export function useCatalogoMarcas(marcaNombre: string) {
 export function FormularioMotoDialogo({
   moto,
   nipInicial,
+  cliente,
   alCerrar,
 }: {
   moto: Moto | null | undefined;
   nipInicial?: string;
+  cliente?: ClienteMoto;
   alCerrar: () => void;
 }) {
   const edicion = Boolean(moto);
@@ -76,24 +109,28 @@ export function FormularioMotoDialogo({
       moto
         ? {
             placa: moto.placa,
+            tipo_vehiculo: moto.tipo_vehiculo,
             marca: moto.marca,
             linea: moto.linea,
             modelo: moto.modelo,
+            cilindraje: moto.cilindraje == null ? "" : String(moto.cilindraje),
             nip_contacto: moto.nip_contacto,
             fecha_venc_soat: moto.fecha_venc_soat ?? "",
             fecha_venc_rtmg: moto.fecha_venc_rtmg ?? "",
           }
-        : { ...VACIO, nip_contacto: nipInicial ?? "" },
+        : { ...VACIO, nip_contacto: cliente?.nip ?? nipInicial ?? "" },
     );
-  }, [moto, nipInicial, setValores, reset]);
+  }, [moto, nipInicial, cliente, setValores, reset]);
 
   const enviar = () => {
     const datos = validar(formularioMotoSchema);
     if (!datos) return;
     const cuerpo: Record<string, unknown> = {
+      tipo_vehiculo: datos.tipo_vehiculo,
       marca: datos.marca,
       linea: datos.linea,
       modelo: datos.modelo,
+      cilindraje: datos.cilindraje === "" ? null : Number(datos.cilindraje),
       nip_contacto: datos.nip_contacto,
       fecha_venc_soat: nulo(datos.fecha_venc_soat),
       fecha_venc_rtmg: nulo(datos.fecha_venc_rtmg),
@@ -130,12 +167,33 @@ export function FormularioMotoDialogo({
           autoCapitalize="characters"
           obligatorio
         />
-        <CampoTexto
-          etiqueta="Documento del propietario"
-          value={valores.nip_contacto}
-          onChange={cambiar("nip_contacto")}
-          error={errores.nip_contacto}
-          obligatorio
+        {cliente && !edicion ? (
+          <fieldset className="glass-subtle col-span-full rounded-xl p-3">
+            <legend className="px-1 text-sm font-semibold">Cliente</legend>
+            <Detalles
+              items={[
+                { termino: "Nombre", valor: cliente.nombre },
+                { termino: "Cédula", valor: formatearDocumento(cliente.nip) },
+                { termino: "Teléfono", valor: formatearTelefono(cliente.celular) },
+              ]}
+            />
+          </fieldset>
+        ) : (
+          <CampoTexto
+            etiqueta="Documento del propietario"
+            value={valores.nip_contacto}
+            onChange={cambiar("nip_contacto")}
+            error={errores.nip_contacto}
+            obligatorio
+          />
+        )}
+        <CampoSeleccion
+          etiqueta="Tipo de vehículo"
+          value={valores.tipo_vehiculo}
+          onChange={cambiar("tipo_vehiculo")}
+          error={errores.tipo_vehiculo}
+          vacio="Sin especificar"
+          opciones={TIPOS_VEHICULO}
         />
         <CampoSeleccion
           etiqueta="Marca"
@@ -161,6 +219,13 @@ export function FormularioMotoDialogo({
           value={valores.modelo}
           onChange={cambiar("modelo")}
           error={errores.modelo}
+        />
+        <CampoTexto
+          etiqueta="Cilindraje (c.c.)"
+          inputMode="numeric"
+          value={valores.cilindraje}
+          onChange={cambiar("cilindraje")}
+          error={errores.cilindraje}
         />
         <CampoTexto
           etiqueta="Vencimiento SOAT"

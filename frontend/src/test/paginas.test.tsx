@@ -13,7 +13,7 @@ import { PaginaSoat } from "../features/soat/PaginaSoat";
 import { PaginaTablero } from "../features/tablero/PaginaTablero";
 import { PaginaUsuarios } from "../features/usuarios/PaginaUsuarios";
 import { ApiError } from "../services/apiClient";
-import { CONTACTO, paginado, renderizar, YO_ADMIN } from "./utilidades";
+import { CONTACTO, llenarSarlaft, OPCIONES_SARLAFT, paginado, renderizar, YO_ADMIN } from "./utilidades";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
 vi.mock("../services/apiClient", async (original) => ({
@@ -144,10 +144,10 @@ describe("Tablero", () => {
 
 describe("Contactos", () => {
   it("lista, filtra con filter[...] y crea un contacto con Idempotency-Key", async () => {
-    responderGet({ "/contactos": paginado([CONTACTO]) });
+    responderGet({ "/contactos/sarlaft/opciones": OPCIONES_SARLAFT, "/contactos": paginado([CONTACTO]) });
     api.post.mockResolvedValueOnce({ data: { ...CONTACTO, nip: "7654321", nombre: "NUEVA PERSONA" } });
     renderizar(<PaginaContactos />);
-    await userEvent.type(screen.getByLabelText("Buscar por documento o nombre"), "cliente");
+    await userEvent.type(screen.getByLabelText("Buscar por documento, nombre o placa"), "cliente");
     expect(await screen.findByText("CLIENTE DE PRUEBA")).toBeInTheDocument();
     expect(screen.getByText("15 de mayo")).toBeInTheDocument();
     expect(screen.getByText("300 000 0000")).toBeInTheDocument();
@@ -160,17 +160,17 @@ describe("Contactos", () => {
     await userEvent.click(screen.getByRole("button", { name: "Nuevo contacto" }));
     const dialogo = screen.getByRole("dialog", { name: "Nuevo contacto" });
     await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
-    expect(within(dialogo).getByText("Escriba el nombre completo.")).toBeInTheDocument();
+    expect(within(dialogo).getAllByText("Este dato es obligatorio para el SARLAFT.").length).toBeGreaterThan(0);
     expect(api.post).not.toHaveBeenCalled();
 
-    await userEvent.type(within(dialogo).getByLabelText(/Documento/), "7654321");
-    await userEvent.type(within(dialogo).getByLabelText(/Nombre completo/), "Nueva Persona");
-    await userEvent.type(within(dialogo).getByLabelText("Correo"), "nueva@ejemplo.test");
+    await userEvent.type(within(dialogo).getByLabelText(/Número de documento/), "7654321");
+    await llenarSarlaft(dialogo, "Nueva", "Persona");
+    await userEvent.type(within(dialogo).getByLabelText("Correo electrónico"), "nueva@ejemplo.test");
     await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledOnce());
     const [ruta, cuerpo, config] = api.post.mock.calls[0] as [string, Record<string, unknown>, { headers: Record<string, string> }];
     expect(ruta).toBe("/contactos");
-    expect(cuerpo).toMatchObject({ nip: "7654321", nombre: "Nueva Persona", correo: "nueva@ejemplo.test" });
+    expect(cuerpo).toMatchObject({ nip: "7654321", nombres: "Nueva", apellidos: "Persona", correo: "nueva@ejemplo.test" });
     expect(config.headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
@@ -180,10 +180,10 @@ describe("Contactos", () => {
       new ApiError({ type: "/problemas/datos-invalidos", title: "Datos inválidos", status: 422, detail: "Revise los campos marcados.", errors: { correo: ["Correo rechazado por el servidor."] } }),
     );
     renderizar(<PaginaContactos />);
-    await userEvent.type(screen.getByLabelText("Buscar por documento o nombre"), "cliente");
+    await userEvent.type(screen.getByLabelText("Buscar por documento, nombre o placa"), "cliente");
     await userEvent.click(await screen.findByRole("button", { name: "Editar CLIENTE DE PRUEBA" }));
     const dialogo = screen.getByRole("dialog", { name: "Editar contacto" });
-    expect(within(dialogo).getByLabelText(/Documento/)).toBeDisabled();
+    expect(within(dialogo).getByLabelText(/Número de documento/)).toBeDisabled();
     await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
     expect(await within(dialogo).findByText("Correo rechazado por el servidor.")).toBeInTheDocument();
     expect(api.patch).toHaveBeenCalledWith(`/contactos/${CONTACTO.nip}`, expect.not.objectContaining({ nip: expect.anything() }), expect.anything());
@@ -192,7 +192,7 @@ describe("Contactos", () => {
   it("muestra el estado vacío cuando no hay resultados", async () => {
     responderGet({ "/contactos": paginado([]) });
     renderizar(<PaginaContactos />);
-    await userEvent.type(screen.getByLabelText("Buscar por documento o nombre"), "nadie");
+    await userEvent.type(screen.getByLabelText("Buscar por documento, nombre o placa"), "nadie");
     expect(await screen.findByText("No se encontraron contactos")).toBeInTheDocument();
   });
 

@@ -70,6 +70,11 @@ export function formatearDocumento(valor: string | null | undefined): string {
   return /^\d+$/.test(valor) ? formatoNumero.format(Number(valor)) : valor;
 }
 
+/** Pesos sin decimales: 150000 → «$150.000». */
+export function formatearPesos(valor: number | null | undefined): string {
+  return valor == null ? "—" : `$${formatoNumero.format(valor)}`;
+}
+
 /** Enmascara el documento dejando los últimos 4 dígitos (para vistas con menos privilegio). */
 export function enmascararDocumento(valor: string | null | undefined): string {
   if (!valor) return "—";

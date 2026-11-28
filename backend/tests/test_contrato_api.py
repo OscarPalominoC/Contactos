@@ -7,7 +7,7 @@ import pytest
 from django.urls import get_resolver
 
 from apps.contactos.models import Contacto
-from tests.conftest import ClienteApi
+from tests.conftest import ClienteApi, datos_sarlaft
 
 pytestmark = pytest.mark.django_db
 
@@ -76,7 +76,7 @@ def test_post_sin_idempotency_key_es_422(api_admin: ClienteApi) -> None:
 
 
 def test_idempotencia_repite_respuesta_y_detecta_conflicto(api_admin: ClienteApi) -> None:
-    datos = {"nip": "123456", "nombre": "persona nueva"}
+    datos = datos_sarlaft(nip="123456")
     primera = api_admin.post("/api/v1/contactos", datos, HTTP_IDEMPOTENCY_KEY="clave-1")
     assert primera.status_code == 201
     repetida = api_admin.post("/api/v1/contactos", datos, HTTP_IDEMPOTENCY_KEY="clave-1")
@@ -84,7 +84,7 @@ def test_idempotencia_repite_respuesta_y_detecta_conflicto(api_admin: ClienteApi
     assert repetida["Idempotent-Replayed"] == "true"
     assert repetida.json() == primera.json()
     assert Contacto.objects.filter(nip="123456").count() == 1
-    distinta = api_admin.post("/api/v1/contactos", {**datos, "nombre": "otra"}, HTTP_IDEMPOTENCY_KEY="clave-1")
+    distinta = api_admin.post("/api/v1/contactos", {**datos, "nombres": "otra"}, HTTP_IDEMPOTENCY_KEY="clave-1")
     assert distinta.status_code == 409
 
 
@@ -100,8 +100,12 @@ def test_metodo_no_permitido_es_405(api_admin: ClienteApi, contacto: Contacto) -
     assert respuesta["Content-Type"] == "application/problem+json"
 
 
+# Excepciones acotadas a RN-12 (decisión de la empresa, 2026-11-28): solo administrador y con auditoría.
+RUTAS_EXPORTACION_PERMITIDAS = ("api/v1/^contactos/sarlaft/exportar$",)
+
+
 def test_sin_rutas_de_exportacion() -> None:
-    """RN-12: ninguna ruta de exportación o descarga de listados."""
+    """RN-12: ninguna ruta de exportación o descarga de listados, salvo las excepciones aprobadas."""
     prohibidas = ("export", "csv", "xlsx", "xls", "pdf", "descarga", "download", "imprimir", "print")
 
     def rutas(patrones: Any, prefijo: str = "") -> list[str]:
@@ -116,7 +120,9 @@ def test_sin_rutas_de_exportacion() -> None:
 
     todas = rutas(get_resolver().url_patterns)
     assert todas
-    assert not [r for r in todas if any(p in r for p in prohibidas) and "admin" not in r and "jsi18n" not in r]
+    encontradas = [r for r in todas if any(p in r for p in prohibidas) and "admin" not in r and "jsi18n" not in r]
+    assert [r for r in encontradas if r not in RUTAS_EXPORTACION_PERMITIDAS] == []
+    assert set(RUTAS_EXPORTACION_PERMITIDAS) <= set(todas)
 
 
 def test_listado_sin_n_mas_1(api_admin: ClienteApi, django_assert_max_num_queries: Any) -> None:

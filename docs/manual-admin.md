@@ -28,9 +28,24 @@ zona_horaria: America/Bogota
 | Revisiones RTM | CRUD y anular | Ver, crear y editar | Ver y crear | Ver, crear y editar |
 | SOAT | CRUD y anular | Ver | Ver | Ver, crear y editar |
 | Llamadas | CRUD | Ver | Ver | Ver, crear y editar |
+| Abonos | Ver, crear, usar y anular | Ver | Ver | Ver, crear y usar |
+| Exportar SARLAFT | Sí | No | No | No |
 | Usuarios y Admin | Sí | No | No | No |
 
-La matriz se carga con la migración `cuentas/0002_roles.py`. Para cambiarla, cree una migración nueva; no edite una migración ya aplicada.
+La matriz se carga con la migración `cuentas/0002_roles.py`; los permisos de abonos con `cuentas/0003_permisos_abonos.py` y el de SARLAFT con `cuentas/0004_permiso_exportar_sarlaft.py`. Los abonos no se editan ni se borran (ni en el Admin, donde son solo de consulta). El consecutivo de los recibos empieza en 1 y no deja huecos. Para cambiarla, cree una migración nueva; no edite una migración ya aplicada.
+
+## SARLAFT
+
+- **Importación inicial de la planilla diligenciada** (por defecto solo simula y escribe el informe en `logs/importacion-sarlaft-<fecha>.md`):
+
+  ```bash
+  docker compose run --rm -v "<ruta>/Planilla.xlsx:/data/planilla.xlsx:ro" backend python manage.py importar_sarlaft /data/planilla.xlsx
+  docker compose run --rm -v "<ruta>/Planilla.xlsx:/data/planilla.xlsx:ro" backend python manage.py importar_sarlaft /data/planilla.xlsx --aplicar
+  ```
+
+  Un contacto que ya existe solo se completa (nunca se sobrescribe un dato que ya tenga); uno nuevo se crea. Las filas sin documento o con valores fuera de las listas quedan en **Rechazos de importación** (tabla `sarlaft`). Repetirla no cambia el resultado. En Git Bash use `MSYS_NO_PATHCONV=1` y la ruta como `F:/...`.
+- **Exportación:** menú **SARLAFT** de la aplicación. Toma las RTM del período (por fecha del certificado; no cuentan anuladas ni duplicadas). Por cada RTM va la persona que trajo la moto (el presentante si se registró, si no el propietario), una sola vez. Cada descarga queda en la auditoría con el período, las filas y los excluidos.
+- **Plantilla:** `backend/apps/contactos/plantillas/sarlaft.xlsx` (sin datos de clientes). Si la entidad cambia el formato, regenérela con `python scripts/generar_plantilla_sarlaft.py "<planilla nueva>.xlsx"` y actualice `apps/contactos/sarlaft_listas.py` desde la hoja `_Listas`.
 
 ## Importación del legado
 

@@ -16,7 +16,7 @@ from apps.comun.fechas_util import (
 from apps.contactos.models import Contacto
 from apps.revisiones.models import Revision, Soat
 from apps.vehiculos.models import Moto
-from tests.conftest import ClienteApi
+from tests.conftest import SARLAFT_MINIMO, ClienteApi
 
 
 class TestSanearAnoTranspuesto:
@@ -148,7 +148,7 @@ class TestMigracionSaneamiento:
         assert moto.fecha_venc_soat == date(2026, 4, 3)
 
     def test_permite_reactivar_manualmente(self, api_usuario: ClienteApi) -> None:
-        Contacto.objects.create(nip="31F", nombre="FEBRERO TREINTA Y UNO", dia_nac=31, mes_nac=2)
+        Contacto.objects.create(nip="31F", nombre="FEBRERO TREINTA Y UNO", dia_nac=31, mes_nac=2, **SARLAFT_MINIMO)
         self._ejecutar()
         respuesta = api_usuario.patch(
             "/api/v1/contactos/31F", {"dia_nac": 28, "mes_nac": 2, "contactar_cumpleanos": True}

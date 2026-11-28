@@ -21,7 +21,7 @@ zona_horaria: America/Bogota
 | Pantalla | Para qué sirve |
 |---|---|
 | **Tablero** | RTM y SOAT que vencen en los próximos 30 días, cumpleaños de hoy, llamadas del día y contactos nuevos del mes. Cada indicador lleva al listado filtrado. |
-| **Contactos** | **Solo búsqueda:** al entrar no se lista nada. Escriba al menos 3 caracteres del nombre o del documento; estado, mes de cumpleaños y **canal de contacto** afinan la búsqueda. La tabla no muestra la cédula: **clic en el nombre** abre la ficha (motos, RTM, SOAT y llamadas del cliente, con el documento). **Editar** y **Nuevo contacto** siguen en su lugar. Los contactos no se borran: se inhabilitan. |
+| **Contactos** | **Solo búsqueda:** al entrar no se lista nada. Escriba al menos 3 caracteres del nombre, del documento o de la **placa** (útil cuando el cliente no quiere dar sus datos); estado, mes de cumpleaños y **canal de contacto** afinan la búsqueda. La tabla no muestra la cédula: **clic en el nombre** abre la ficha (motos, RTM, SOAT y llamadas del cliente, con el documento). **Editar** y **Nuevo contacto** siguen en su lugar. Los contactos no se borran: se inhabilitan. |
 | **Motos** | **Solo búsqueda** por placa (mínimo 3 caracteres). **Clic en la placa** abre el vehículo con su historial; el **propietario** aparece por nombre y lleva a su ficha. **Nueva moto** y **Editar** siguen en su lugar. La línea se elige después de la marca. |
 | **Revisiones RTM** | **Solo búsqueda** por placa o número de certificado (mínimo 3 caracteres), o por rango de vencimiento (así llega el enlace del tablero). La tabla muestra placa (enlace al vehículo), vigencia, vencimiento, estado y propietario (enlace a su ficha); el número de certificado se ve al editar. **Registrar revisión** (si deja vacío el vencimiento, se calcula a un año), editar, marcar como duplicada o anular. |
 | **SOAT** | Igual que RTM: búsqueda por placa, número de póliza o rango de vencimiento. La tabla muestra placa, vigencia, vencimiento, estado y propietario, sin el número de póliza. **Registrar SOAT** con su aseguradora, editar, marcar como duplicada o anular. |
@@ -29,6 +29,20 @@ zona_horaria: America/Bogota
 | **Marcas y líneas** | Catálogos (administrador e ingeniero). Una marca o línea en uso no se puede eliminar. |
 | **Usuarios** | Solo el administrador: crear cuentas, cambiar el rol, desactivar y reiniciar claves. La clave temporal se muestra **una sola vez**. |
 | **Barra superior** | A la derecha: la luna o el sol cambia entre modo oscuro y claro; **su primer nombre** abre las opciones **Cambiar nombre** y **Actualizar contraseña**; la puerta cierra la sesión. En pantallas angostas, el botón de tres líneas muestra el menú. |
+
+## Ficha del contacto: motos, RTM, SOAT y abonos
+
+- **Agregar moto:** los datos del cliente (nombre, cédula y teléfono) aparecen solos y no se editan. Se escribe la placa (única), el tipo de vehículo, marca, línea, modelo, cilindraje y los vencimientos de SOAT y RTM. Un cliente puede tener varias motos.
+- **Agregar RTM** y **Agregar SOAT:** si el cliente tiene varias motos, se elige en el desplegable **Moto**. Desde la página de una moto (**Motos → placa**) los mismos botones dejan la placa fija.
+- **¿Quien trae la moto es otra persona?** Al registrar una RTM se ven los datos del propietario. Si la moto la trae otra persona (por ejemplo, un favor), marque la casilla **¿Quien trae la moto es una persona diferente al propietario?** y diligencie sus datos SARLAFT. Al escribir su documento, si ya está registrada sus datos se llenan solos; si no, queda registrada como contacto (sin llamadas de cumpleaños, SOAT ni RTM hasta que se activen).
+- **Crear abono:** elija el tipo (Revisión técnico-mecánica o SOAT), la moto y el valor. La fecha, el número de recibo y el valor en letras se llenan solos. Al guardar se abre el **recibo**, igual al físico, con el botón **Imprimir** (solo se imprime el recibo).
+- **Historial de abonos:** en la tarjeta **Abonos**, agrupado por placa. Cuando el cliente paga la revisión o el seguro con su abono, use **Usar** (puede indicar la RTM o el SOAT pagado). Los abonos no se borran: el administrador los **anula** con un motivo y el recibo queda con el sello ANULADO. **No se hace devolución de dinero.**
+
+## SARLAFT
+
+- El contacto se diligencia con el **mismo formato de la planilla SARLAFT** (tipo de documento, nombres y apellidos por separado, fecha y lugar de nacimiento, país, departamento, ciudad, actividad económica CIIU, moneda extranjera, hasta 3 cuentas bancarias y las 2 declaraciones). Los campos con asterisco son obligatorios al crear y al editar.
+- Si un cliente tiene el SARLAFT incompleto, al abrir su ficha aparece el aviso **Actualización SARLAFT pendiente** con los datos que faltan y el botón **Actualizar ahora**. Mientras esté incompleto no se le puede registrar una RTM a su nombre (salvo que la moto la traiga otra persona, a quien se le toma el SARLAFT).
+- **Exportar SARLAFT** (menú **SARLAFT**, solo administrador): elija un mes o un rango de fechas, pulse **Revisar** para ver cuántas personas tuvieron RTM y quiénes tienen el SARLAFT incompleto (con enlace a su ficha), y luego **Exportar SARLAFT**. El archivo es la planilla oficial (con sus listas desplegables) desde la fila 3; los incompletos no se incluyen.
 
 ## Calendario y fechas
 
@@ -58,4 +72,4 @@ Si algo falla, el aviso rojo muestra un **código de soporte**. Cópielo y enví
 
 ## Lo que el sistema no hace
 
-No exporta, descarga ni imprime listados. Es una decisión deliberada para proteger los datos de los clientes.
+No exporta, descarga ni imprime listados. Es una decisión deliberada para proteger los datos de los clientes. Las únicas excepciones son el recibo de abono y la planilla SARLAFT (solo administrador), y las dos quedan registradas.

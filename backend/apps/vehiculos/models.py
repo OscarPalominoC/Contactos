@@ -36,13 +36,25 @@ class Linea(Auditable):
         return self.linea
 
 
+TIPOS_VEHICULO = [
+    ("motocicleta", "Motocicleta"),
+    ("motocarro", "Motocarro"),
+    ("cuatrimoto", "Cuatrimoto"),
+    ("ciclomotor", "Ciclomotor"),
+    ("mototriciclo", "Mototriciclo"),
+]
+CILINDRAJE_MAXIMO = 2000
+
+
 class Moto(Auditable):
     """Sucesor de `moto`. Marca y línea se guardan como texto del legado y se relacionan por nombre."""
 
     placa = models.CharField(max_length=6, primary_key=True)
+    tipo_vehiculo = models.CharField("tipo de vehículo", max_length=20, choices=TIPOS_VEHICULO, blank=True, default="")
     marca = models.CharField(max_length=100, db_index=True)
     modelo = models.CharField("modelo (año)", max_length=4, blank=True, default="")
     linea = models.CharField(max_length=100, blank=True, default="")
+    cilindraje = models.PositiveIntegerField("cilindraje (c.c.)", null=True, blank=True)
     contacto = models.ForeignKey(
         "contactos.Contacto",
         on_delete=models.PROTECT,

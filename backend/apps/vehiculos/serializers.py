@@ -8,7 +8,7 @@ from rest_framework import serializers
 from apps.comun.excepciones import Conflicto
 from apps.comun.serializers import FechasSegurasMixin, SerializerEstricto
 from apps.contactos.models import Contacto
-from apps.vehiculos.models import Linea, Marca, Moto
+from apps.vehiculos.models import CILINDRAJE_MAXIMO, Linea, Marca, Moto
 
 
 def normalizar_placa(valor: str) -> str:
@@ -74,9 +74,11 @@ class MotoSerializer(FechasSegurasMixin, serializers.ModelSerializer):  # type: 
         model = Moto
         fields = [
             "placa",
+            "tipo_vehiculo",
             "marca",
             "modelo",
             "linea",
+            "cilindraje",
             "nip_contacto",
             "nombre_contacto",
             "nro_soat",
@@ -114,9 +116,11 @@ class MotoEscrituraSerializer(SerializerEstricto):
         model = Moto
         fields = [
             "placa",
+            "tipo_vehiculo",
             "marca",
             "modelo",
             "linea",
+            "cilindraje",
             "nip_contacto",
             "nro_soat",
             "fecha_soat",
@@ -140,6 +144,11 @@ class MotoEscrituraSerializer(SerializerEstricto):
     def validate_modelo(self, valor: str) -> str:
         if valor and not re.fullmatch(r"\d{4}", valor):
             raise serializers.ValidationError("El modelo es el año de 4 dígitos.")
+        return valor
+
+    def validate_cilindraje(self, valor: int | None) -> int | None:
+        if valor is not None and not 1 <= valor <= CILINDRAJE_MAXIMO:
+            raise serializers.ValidationError(f"El cilindraje debe estar entre 1 y {CILINDRAJE_MAXIMO} c.c.")
         return valor
 
     def validate_nip_contacto(self, valor: str) -> str:

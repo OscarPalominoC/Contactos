@@ -10,7 +10,7 @@ from apps.contactos.models import Contacto
 from apps.llamadas.models import LlamadaRtm
 from apps.revisiones.models import Revision, Soat
 from apps.vehiculos.models import Linea, Marca, Moto
-from tests.conftest import ClienteApi
+from tests.conftest import ClienteApi, datos_sarlaft
 
 pytestmark = pytest.mark.django_db
 
@@ -19,7 +19,13 @@ class TestContactos:
     def test_crear_normaliza_y_audita(self, api_usuario: ClienteApi) -> None:
         respuesta = api_usuario.post(
             "/api/v1/contactos",
-            {"nip": " 1 234 567 ", "nombre": "  maria   perez ", "correo": "MARIA@EJEMPLO.TEST", "mes_nac": 3},
+            datos_sarlaft(
+                nip=" 1 234 567 ",
+                nombres="  maria  ",
+                apellidos=" perez ",
+                correo="MARIA@EJEMPLO.TEST",
+                fecha_nacimiento="1990-03-05",
+            ),
         )
         assert respuesta.status_code == 201, respuesta.json()
         cuerpo = respuesta.json()
@@ -31,20 +37,21 @@ class TestContactos:
         assert RegistroAuditoria.objects.filter(accion="crear", objeto_id="1234567").exists()
 
     def test_duplicado_409(self, api_usuario: ClienteApi, contacto: Contacto) -> None:
-        respuesta = api_usuario.post("/api/v1/contactos", {"nip": contacto.nip, "nombre": "OTRO NOMBRE"})
+        respuesta = api_usuario.post("/api/v1/contactos", datos_sarlaft(nip=contacto.nip))
         assert respuesta.status_code == 409
 
     @pytest.mark.parametrize(
         "campo,valor",
-        [("correo", "no-es-correo"), ("dia_nac", 40), ("mes_nac", 13), ("nombre", "a"), ("nip", "!!")],
+        [("correo", "no-es-correo"), ("dia_nac", 40), ("mes_nac", 13), ("nombres", ""), ("nip", "!!")],
     )
     def test_validaciones_422(self, api_usuario: ClienteApi, campo: str, valor: Any) -> None:
-        datos = {"nip": "7654321", "nombre": "PERSONA VALIDA", campo: valor}
+        datos = {**datos_sarlaft(nip="7654321"), campo: valor}
         respuesta = api_usuario.post("/api/v1/contactos", datos)
         assert respuesta.status_code == 422
         assert campo in respuesta.json()["errors"]
 
-    def test_editar_e_inhabilitar(self, api_usuario: ClienteApi, contacto: Contacto) -> None:
+    def test_editar_e_inhabilitar(self, api_usuario: ClienteApi, contacto_completo: Contacto) -> None:
+        contacto = contacto_completo
         respuesta = api_usuario.patch(
             f"/api/v1/contactos/{contacto.nip}", {"estado": "inhabilitado", "celular": "  311 "}
         )
@@ -144,8 +151,8 @@ class TestCatalogos:
 
 
 class TestRevisionesYSoat:
-    def test_crear_revision_sugiere_vencimiento(self, api_usuario: ClienteApi, moto: Moto, hoy: Any) -> None:
-        datos = {"certificado": "cert-9", "placa": "abc12d", "fecha_certificado": hoy.isoformat()}
+    def test_crear_revision_sugiere_vencimiento(self, api_usuario: ClienteApi, moto_completa: Moto, hoy: Any) -> None:
+        datos = {"certificado": "cert-9", "placa": "qwe45r", "fecha_certificado": hoy.isoformat()}
         respuesta = api_usuario.post("/api/v1/revisiones", datos)
         assert respuesta.status_code == 201, respuesta.json()
         cuerpo = respuesta.json()

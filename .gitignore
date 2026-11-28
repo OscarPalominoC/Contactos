@@ -22,3 +22,5 @@ staticfiles/
 backend/.env
 frontend/.vite/
 .superpowers/
+# Planillas con datos personales (SARLAFT)
+/*.xlsx

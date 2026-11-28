@@ -38,6 +38,8 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     css: false,
     restoreMocks: true,
+    // Flujos de formulario largos (SARLAFT completo) con cobertura y muchos workers en Docker pasan de 5 s.
+    testTimeout: 15_000,
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],

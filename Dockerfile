@@ -12,6 +12,17 @@ COPY frontend/ ./
 RUN npm run build
 
 # -------------------------------------------------------------
+# Stage: Pruebas del frontend (Target: frontend-pruebas)
+# Uso: docker compose --profile pruebas run --rm pruebas-frontend [comando npm]
+# -------------------------------------------------------------
+FROM node:22-alpine AS frontend-pruebas
+WORKDIR /app
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+CMD ["npm", "test"]
+
+# -------------------------------------------------------------
 # Stage: Frontend servidor Nginx (Target: frontend)
 # -------------------------------------------------------------
 FROM nginx:1.27-alpine AS frontend
@@ -64,4 +75,17 @@ EXPOSE 8000
 
 ENTRYPOINT ["/bin/sh", "/app/docker/backend/entrypoint.sh"]
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120"]
+
+# -------------------------------------------------------------
+# Stage: Pruebas del backend (Target: backend-pruebas)
+# Uso: docker compose --profile pruebas run --rm pruebas-backend [args de pytest]
+# -------------------------------------------------------------
+FROM backend AS backend-pruebas
+COPY backend/requirements-dev.txt /app/backend/
+RUN pip install --no-cache-dir -r /app/backend/requirements-dev.txt
+COPY docker/backend/pruebas.sh /app/docker/backend/pruebas.sh
+RUN sed -i 's/$//' /app/docker/backend/pruebas.sh && chmod +x /app/docker/backend/pruebas.sh
+WORKDIR /app/backend
+ENTRYPOINT ["/bin/sh", "/app/docker/backend/pruebas.sh"]
+CMD ["pytest"]
 

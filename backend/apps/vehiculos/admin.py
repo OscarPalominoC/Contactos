@@ -21,7 +21,17 @@ class LineaAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
 
 @admin.register(Moto)
 class MotoAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
-    list_display = ("placa", "marca", "linea", "modelo", "contacto_id", "fecha_venc_rtmg", "fecha_venc_soat")
+    list_display = (
+        "placa",
+        "tipo_vehiculo",
+        "marca",
+        "linea",
+        "modelo",
+        "cilindraje",
+        "contacto_id",
+        "fecha_venc_rtmg",
+        "fecha_venc_soat",
+    )
     search_fields = ("placa", "contacto__nip")
     list_filter = ("marca",)
     raw_id_fields = ("contacto",)

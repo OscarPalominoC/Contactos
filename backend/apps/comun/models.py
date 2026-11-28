@@ -52,7 +52,15 @@ class ImportacionRechazo(models.Model):
 class RegistroAuditoria(models.Model):
     """Cambio realizado desde la API (quién, qué, cuándo)."""
 
-    ACCIONES = [("crear", "Crear"), ("actualizar", "Actualizar"), ("eliminar", "Eliminar"), ("anular", "Anular")]
+    ACCIONES = [
+        ("crear", "Crear"),
+        ("actualizar", "Actualizar"),
+        ("eliminar", "Eliminar"),
+        ("anular", "Anular"),
+        ("usar", "Usar"),
+        ("exportar", "Exportar"),
+        ("ver_recibo", "Ver recibo"),
+    ]
 
     fecha = models.DateTimeField(auto_now_add=True, db_index=True)
     usuario = models.CharField(max_length=255)

@@ -6,11 +6,13 @@ import { PaginaCatalogos } from "../features/catalogos/PaginaCatalogos";
 import { PaginaContactos } from "../features/contactos/PaginaContactos";
 import { PaginaFichaContacto } from "../features/contactos/PaginaFichaContacto";
 import { PaginaCambioClave } from "../features/auth/PaginaCambioClave";
+import { PaginaReciboAbono } from "../features/abonos/PaginaReciboAbono";
 import { PaginaLogin } from "../features/auth/PaginaLogin";
 import { PaginaMiCuenta } from "../features/auth/PaginaMiCuenta";
 import { PaginaLlamadas } from "../features/llamadas/PaginaLlamadas";
 import { PaginaDetalleMoto, PaginaMotos } from "../features/motos/PaginaMotos";
 import { PaginaRevisiones } from "../features/revisiones/PaginaRevisiones";
+import { PaginaSarlaft } from "../features/sarlaft/PaginaSarlaft";
 import { PaginaSoat } from "../features/soat/PaginaSoat";
 import { PaginaTablero } from "../features/tablero/PaginaTablero";
 import { PaginaUsuarios } from "../features/usuarios/PaginaUsuarios";
@@ -75,6 +77,8 @@ const hijas: RouteObject[] = [
       { path: "/llamadas", element: protegida(<PaginaLlamadas />, "llamadas.view_llamadartm") },
       { path: "/catalogos", element: protegida(<PaginaCatalogos />, "vehiculos.view_marca") },
       { path: "/usuarios", element: protegida(<PaginaUsuarios />, "cuentas.view_usuario") },
+      { path: "/abonos/:consecutivo/recibo", element: protegida(<PaginaReciboAbono />, "abonos.view_abono") },
+      { path: "/sarlaft", element: protegida(<PaginaSarlaft />, "contactos.exportar_sarlaft") },
       { path: "/mi-cuenta", element: <PaginaMiCuenta /> },
     ],
   },

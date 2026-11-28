@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "apps.vehiculos",
     "apps.revisiones",
     "apps.llamadas",
+    "apps.abonos",
 ]
 
 MIDDLEWARE = [

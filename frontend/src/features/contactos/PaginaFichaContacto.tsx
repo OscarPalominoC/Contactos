@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Pencil } from "lucide-react";
+import { ArrowLeft, Bike, ClipboardCheck, Loader2, Pencil, PiggyBank, ShieldCheck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { useSesion } from "../../app/sesion";
 import { AvisoError } from "../../components/ui/Aviso";
 import { Boton } from "../../components/ui/Boton";
+import { Dialogo } from "../../components/ui/Dialogo";
 import { EstadoVacio } from "../../components/ui/EstadoVacio";
 import { InsigniaContacto, InsigniaDocumento, InsigniaLlamada } from "../../components/ui/Insignias";
 import { Detalles, EncabezadoPagina, Tarjeta } from "../../components/ui/Pagina";
@@ -14,7 +15,13 @@ import { fichaSchema } from "../../services/esquemas";
 import { obtener } from "../../services/recursos";
 import { cumpleanos, formatearDocumento, formatearFecha, formatearFechaHora, formatearTelefono } from "../../utils/formatters";
 import { useTitulo } from "../../utils/hooks";
+import { FormularioAbono } from "../abonos/FormularioAbono";
+import { TarjetaAbonos } from "../abonos/TarjetaAbonos";
+import { FormularioMotoDialogo } from "../motos/FormularioMoto";
+import { FormularioRevision } from "../revisiones/FormularioRevision";
+import { FormularioSoat } from "../soat/FormularioSoat";
 import { FormularioContactoDialogo } from "./FormularioContacto";
+import { nombresFaltantes } from "./sarlaft";
 
 function TablaSimple({ titulo, encabezados, filas }: { titulo: string; encabezados: string[]; filas: ReactNode[][] }) {
   if (filas.length === 0) return <EstadoVacio titulo={`Sin ${titulo.toLowerCase()} registradas`} />;
@@ -49,6 +56,11 @@ export function PaginaFichaContacto() {
   const { nip = "" } = useParams();
   const { puede } = useSesion();
   const [editando, setEditando] = useState(false);
+  const [nuevaMoto, setNuevaMoto] = useState(false);
+  const [nuevaRtm, setNuevaRtm] = useState(false);
+  const [nuevoSoat, setNuevoSoat] = useState(false);
+  const [nuevoAbono, setNuevoAbono] = useState(false);
+  const [avisoCerrado, setAvisoCerrado] = useState(false);
   const consulta = useQuery({
     queryKey: ["ficha", nip],
     queryFn: ({ signal }) => obtener(`/contactos/${encodeURIComponent(nip)}/ficha`, fichaSchema, signal),
@@ -65,6 +77,8 @@ export function PaginaFichaContacto() {
   }
   if (consulta.error || !ficha) return <AvisoError error={consulta.error as ApiError} />;
   const { contacto } = ficha;
+  const sinMotos = ficha.motos.length === 0;
+  const avisoSarlaft = contacto.sarlaft_faltantes.length > 0 && !avisoCerrado && !editando;
   const textoObs = (texto: string) => <span className="whitespace-pre-line">{texto || "—"}</span>;
 
   return (
@@ -76,11 +90,51 @@ export function PaginaFichaContacto() {
         titulo={contacto.nombre}
         descripcion={`Documento ${formatearDocumento(contacto.nip)}`}
         acciones={
-          puede("contactos.change_contacto") && (
-            <Boton onClick={() => setEditando(true)} icono={<Pencil aria-hidden="true" size={18} />}>
-              Editar contacto
-            </Boton>
-          )
+          <div className="flex flex-wrap gap-2">
+            {puede("vehiculos.add_moto") && (
+              <Boton variante="secundario" onClick={() => setNuevaMoto(true)} icono={<Bike aria-hidden="true" size={18} />}>
+                Agregar moto
+              </Boton>
+            )}
+            {puede("revisiones.add_revision") && (
+              <Boton
+                variante="secundario"
+                onClick={() => setNuevaRtm(true)}
+                disabled={sinMotos}
+                title={sinMotos ? "Primero agregue una moto." : undefined}
+                icono={<ClipboardCheck aria-hidden="true" size={18} />}
+              >
+                Agregar RTM
+              </Boton>
+            )}
+            {puede("revisiones.add_soat") && (
+              <Boton
+                variante="secundario"
+                onClick={() => setNuevoSoat(true)}
+                disabled={sinMotos}
+                title={sinMotos ? "Primero agregue una moto." : undefined}
+                icono={<ShieldCheck aria-hidden="true" size={18} />}
+              >
+                Agregar SOAT
+              </Boton>
+            )}
+            {puede("abonos.add_abono") && (
+              <Boton
+                variante="secundario"
+                onClick={() => setNuevoAbono(true)}
+                disabled={sinMotos}
+                title={sinMotos ? "Primero agregue una moto." : undefined}
+                icono={<PiggyBank aria-hidden="true" size={18} />}
+              >
+                Crear abono
+              </Boton>
+            )}
+            {puede("contactos.change_contacto") && (
+              <Boton onClick={() => setEditando(true)} icono={<Pencil aria-hidden="true" size={18} />}>
+                Editar contacto
+              </Boton>
+            )}
+          </div>
         }
       />
       <div className="flex flex-col gap-6">
@@ -138,6 +192,7 @@ export function PaginaFichaContacto() {
             ])}
           />
         </Tarjeta>
+        {puede("abonos.view_abono") && <TarjetaAbonos abonos={ficha.abonos} revisiones={ficha.revisiones} soats={ficha.soats} />}
         <Tarjeta titulo="Llamadas">
           <div className="flex flex-col gap-6">
             <section aria-label="Llamadas de cumpleaños">
@@ -185,7 +240,44 @@ export function PaginaFichaContacto() {
           </div>
         </Tarjeta>
       </div>
+      <Dialogo
+        abierto={avisoSarlaft}
+        titulo="Actualización SARLAFT pendiente"
+        alCerrar={() => setAvisoCerrado(true)}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setAvisoCerrado(true)}>
+              Más tarde
+            </Boton>
+            {puede("contactos.change_contacto") && (
+              <Boton
+                onClick={() => {
+                  setAvisoCerrado(true);
+                  setEditando(true);
+                }}
+              >
+                Actualizar ahora
+              </Boton>
+            )}
+          </>
+        }
+      >
+        <p>
+          Debe actualizar la información del cliente debido al SARLAFT. Mientras tanto no se le puede registrar una RTM a su nombre.
+        </p>
+        <p className="mt-2 text-sm">
+          <strong>Faltan:</strong> {nombresFaltantes(contacto.sarlaft_faltantes)}.
+        </p>
+      </Dialogo>
       <FormularioContactoDialogo contacto={editando ? contacto : undefined} alCerrar={() => setEditando(false)} />
+      <FormularioMotoDialogo
+        moto={nuevaMoto ? null : undefined}
+        cliente={{ nip: contacto.nip, nombre: contacto.nombre, celular: contacto.celular }}
+        alCerrar={() => setNuevaMoto(false)}
+      />
+      <FormularioRevision revision={nuevaRtm ? null : undefined} motos={ficha.motos} alCerrar={() => setNuevaRtm(false)} />
+      <FormularioSoat soat={nuevoSoat ? null : undefined} motos={ficha.motos} alCerrar={() => setNuevoSoat(false)} />
+      <FormularioAbono abierto={nuevoAbono} contacto={contacto} motos={ficha.motos} alCerrar={() => setNuevoAbono(false)} />
     </>
   );
 }

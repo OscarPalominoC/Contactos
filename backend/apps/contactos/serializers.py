@@ -1,25 +1,33 @@
 """Serializers de contactos."""
 
 import re
+from datetime import date
 from typing import Any
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.comun.fechas_util import es_cumpleanos_valido
 from apps.comun.serializers import SerializerEstricto
 from apps.contactos.models import Contacto
+from apps.contactos.sarlaft import CAMPOS_SARLAFT, campos_faltantes, errores_sarlaft
+
+PREFERENCIAS = {"contactar_cumpleanos", "contactar_soat", "contactar_rtm"}
 
 PATRON_CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class ContactoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
     mes_nac_nombre = serializers.CharField(source="get_mes_nac_display", read_only=True)
+    sarlaft_faltantes = serializers.SerializerMethodField()
 
     class Meta:
         model = Contacto
         fields = [
             "nip",
             "nombre",
+            *CAMPOS_SARLAFT,
+            "sarlaft_faltantes",
             "telefono",
             "celular",
             "dia_nac",
@@ -41,13 +49,16 @@ class ContactoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
         ]
         read_only_fields = fields
 
+    def get_sarlaft_faltantes(self, obj: Contacto) -> list[str]:
+        return campos_faltantes(obj)
+
 
 class ContactoEscrituraSerializer(SerializerEstricto):
     class Meta:
         model = Contacto
         fields = [
             "nip",
-            "nombre",
+            *CAMPOS_SARLAFT,
             "telefono",
             "celular",
             "dia_nac",
@@ -74,11 +85,19 @@ class ContactoEscrituraSerializer(SerializerEstricto):
             raise Conflicto("Ya existe un contacto con ese documento.")
         return limpio
 
-    def validate_nombre(self, valor: str) -> str:
-        limpio = " ".join(valor.upper().split())
-        if len(limpio) < 3:
-            raise serializers.ValidationError("Escriba el nombre completo.")
-        return limpio
+    def validate_nombres(self, valor: str) -> str:
+        return " ".join(valor.upper().split())
+
+    def validate_apellidos(self, valor: str) -> str:
+        return " ".join(valor.upper().split())
+
+    def validate_ciudad(self, valor: str) -> str:
+        return " ".join(valor.split()).title()
+
+    def validate_fecha_nacimiento(self, valor: date | None) -> date | None:
+        if valor is not None and not date(1900, 1, 1) <= valor <= timezone.localdate():
+            raise serializers.ValidationError("Escriba una fecha de nacimiento real.")
+        return valor
 
     def validate_correo(self, valor: str) -> str:
         limpio = valor.strip().lower()
@@ -92,6 +111,14 @@ class ContactoEscrituraSerializer(SerializerEstricto):
         return valor
 
     def validate(self, datos: dict[str, Any]) -> dict[str, Any]:
+        self._validar_sarlaft(datos)
+        if "nombres" in datos or "apellidos" in datos:
+            nombres = datos.get("nombres", getattr(self.instance, "nombres", ""))
+            apellidos = datos.get("apellidos", getattr(self.instance, "apellidos", ""))
+            datos["nombre"] = f"{nombres} {apellidos}".strip()
+        if datos.get("fecha_nacimiento") is not None:
+            datos["dia_nac"] = datos["fecha_nacimiento"].day
+            datos["mes_nac"] = datos["fecha_nacimiento"].month
         for campo in ("telefono", "celular", "direccion"):
             if campo in datos:
                 datos[campo] = " ".join(str(datos[campo]).split())
@@ -101,3 +128,12 @@ class ContactoEscrituraSerializer(SerializerEstricto):
             # Fecha inexistente (p. ej. 31 de febrero, centinela del legado): no se generan llamadas de cumpleaños.
             datos["contactar_cumpleanos"] = False
         return datos
+
+    def _validar_sarlaft(self, datos: dict[str, Any]) -> None:
+        """Al crear y al editar el contacto debe quedar completo; cambiar solo las preferencias no lo exige."""
+        if self.instance is not None and set(datos) <= PREFERENCIAS:
+            return
+        final = {campo: datos.get(campo, getattr(self.instance, campo, "")) for campo in CAMPOS_SARLAFT}
+        errores = errores_sarlaft(final)
+        if errores:
+            raise serializers.ValidationError(errores)

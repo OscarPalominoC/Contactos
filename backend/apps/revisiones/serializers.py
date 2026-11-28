@@ -4,11 +4,15 @@ import re
 from datetime import date
 from typing import Any
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.comun.excepciones import Conflicto
 from apps.comun.fechas_util import fecha_segura
 from apps.comun.serializers import FechasSegurasMixin, SerializerEstricto
+from apps.contactos.models import Contacto
+from apps.contactos.sarlaft import campos_faltantes
+from apps.contactos.serializers import ContactoEscrituraSerializer
 from apps.revisiones.models import Revision, Soat
 from apps.vehiculos.models import Moto
 from apps.vehiculos.serializers import normalizar_placa
@@ -26,6 +30,11 @@ class RevisionSerializer(FechasSegurasMixin, serializers.ModelSerializer):  # ty
     estado_actual = serializers.CharField(read_only=True)
     propietario_nip = _propietario("nip")
     propietario_nombre = _propietario("nombre")
+    presentante_nip = serializers.CharField(source="presentante_id", read_only=True, allow_null=True)
+    presentante_nombre = serializers.CharField(
+        source="presentante.nombre", read_only=True, default=None, allow_null=True
+    )
+    persona_sarlaft_nip = serializers.CharField(source="persona_sarlaft_id", read_only=True)
 
     class Meta:
         model = Revision
@@ -34,6 +43,9 @@ class RevisionSerializer(FechasSegurasMixin, serializers.ModelSerializer):  # ty
             "placa",
             "propietario_nip",
             "propietario_nombre",
+            "presentante_nip",
+            "presentante_nombre",
+            "persona_sarlaft_nip",
             "soat",
             "fecha_soat",
             "fecha_venc_soat",
@@ -58,6 +70,12 @@ class RevisionSerializer(FechasSegurasMixin, serializers.ModelSerializer):  # ty
 class RevisionEscrituraSerializer(SerializerEstricto):
     placa = serializers.CharField(max_length=10, write_only=True)
     estado = serializers.ChoiceField(choices=[(e, e) for e in ESTADOS_EDITABLES], default="VIGENTE")
+    presentante_diferente = serializers.BooleanField(
+        write_only=True, required=False, default=False, help_text="Quien trae la moto no es el propietario."
+    )
+    presentante = serializers.DictField(
+        write_only=True, required=False, help_text="Datos SARLAFT de quien trae la moto (formato de contacto)."
+    )
 
     class Meta:
         model = Revision
@@ -74,6 +92,8 @@ class RevisionEscrituraSerializer(SerializerEstricto):
             "nro_certificado_runt",
             "fecha_registro_runt",
             "estado",
+            "presentante_diferente",
+            "presentante",
         ]
         extra_kwargs: dict[str, dict[str, Any]] = {"certificado": {"validators": []}}
 
@@ -96,6 +116,11 @@ class RevisionEscrituraSerializer(SerializerEstricto):
     def validate(self, datos: dict[str, Any]) -> dict[str, Any]:
         if "placa" in datos:
             datos["moto_id"] = datos.pop("placa")
+        diferente = datos.pop("presentante_diferente", False)
+        bruto = datos.pop("presentante", None)
+        self._presentante: ContactoEscrituraSerializer | None = None
+        if self.instance is None:
+            self._validar_sarlaft(datos["moto_id"], diferente, bruto)
         # Las fechas insalvables guardadas cuentan como vacías (el cliente nunca las vio).
         inicio = datos.get("fecha_certificado") or fecha_segura(getattr(self.instance, "fecha_certificado", None))
         vence = datos.get("fecha_venc_certificado") or fecha_segura(
@@ -108,6 +133,65 @@ class RevisionEscrituraSerializer(SerializerEstricto):
                 {"fecha_venc_certificado": ["El vencimiento debe ser posterior a la fecha del certificado."]}
             )
         return datos
+
+    def _validar_sarlaft(self, placa: str, diferente: bool, bruto: dict[str, Any] | None) -> None:
+        """El SARLAFT se toma a quien trae la moto: el presentante (si se marcó) o el propietario."""
+        nip_propietario = Moto.objects.filter(placa=placa).values_list("contacto_id", flat=True).first()
+        if not diferente:
+            propietario = Contacto.objects.filter(nip=nip_propietario).first()
+            faltantes = campos_faltantes(propietario) if propietario else ["nip"]
+            if faltantes:
+                raise serializers.ValidationError(
+                    {"propietario": [f"Actualice el SARLAFT del propietario. Faltan: {', '.join(faltantes)}."]}
+                )
+            return
+        if not bruto:
+            raise serializers.ValidationError({"presentante": ["Escriba los datos SARLAFT de quien trae la moto."]})
+        nip = re.sub(r"\s+", "", str(bruto.get("nip", ""))).upper()
+        if nip and nip == nip_propietario:
+            raise serializers.ValidationError(
+                {"presentante": ["Es el mismo propietario: desmarque la casilla de persona diferente."]}
+            )
+        existente = Contacto.objects.filter(nip=nip).first() if nip else None
+        presentante = ContactoEscrituraSerializer(
+            instance=existente, data=bruto, partial=existente is not None, context=self.context
+        )
+        if not presentante.is_valid():
+            raise serializers.ValidationError({"presentante": presentante.errors})
+        self._presentante = presentante
+
+    def create(self, datos: dict[str, Any]) -> Revision:
+        if self._presentante is not None:
+            datos["presentante"] = guardar_presentante(self._presentante, self.context["request"])
+        revision: Revision = super().create(datos)
+        return revision
+
+
+def guardar_presentante(serializer: ContactoEscrituraSerializer, request: Any) -> Contacto:
+    """Crea o actualiza el contacto de quien trajo la moto. Uno nuevo no recibe llamadas hasta que lo pida."""
+    from apps.comun.vistas import _nombre_usuario, auditar
+
+    ahora = timezone.now()
+    quien = _nombre_usuario(request)
+    if serializer.instance is None:
+        extra: dict[str, Any] = {
+            "creado_en": ahora,
+            "creado_por": quien,
+            "actualizado_en": ahora,
+            "actualizado_por": quien,
+            "usuario": quien,
+            "fecha_registro": ahora,
+            "contactar_cumpleanos": False,
+            "contactar_soat": False,
+            "contactar_rtm": False,
+        }
+        accion = "crear"
+    else:
+        extra = {"actualizado_en": ahora, "actualizado_por": quien}
+        accion = "actualizar"
+    contacto: Contacto = serializer.save(**extra)
+    auditar(request, accion, contacto, serializer.validated_data)
+    return contacto
 
 
 def sugerir_vencimiento(inicio: date) -> date:

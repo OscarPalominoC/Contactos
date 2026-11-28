@@ -169,3 +169,61 @@ def llamada_cumpleanos(contacto: Contacto) -> LlamadaCumpleanos:
 @pytest.fixture
 def hoy() -> date:
     return timezone.localdate()
+
+
+# Solo los campos obligatorios del SARLAFT, para crear contactos completos directamente en la base.
+SARLAFT_MINIMO: dict[str, str] = {
+    "tipo_documento": "Cédula de ciudadanía",
+    "nombres": "NOMBRE",
+    "apellidos": "APELLIDO",
+    "lugar_nacimiento": "Colombia",
+    "moneda_extranjera": "No",
+    "declara_origen_fondos": "si",
+    "declara_info_incompleta": "si",
+}
+
+
+def datos_sarlaft(**extra: Any) -> dict[str, Any]:
+    """Contacto completo en el formato de la planilla SARLAFT."""
+    return {
+        "tipo_documento": "Cédula de ciudadanía",
+        "nip": "1003080539",
+        "nombres": "harold",
+        "apellidos": "gil pacheco",
+        "fecha_nacimiento": "1990-07-14",
+        "lugar_nacimiento": "Colombia",
+        "direccion": "VEREDA TERMO GALA",
+        "pais": "Colombia",
+        "departamento": "Santander",
+        "ciudad": "barrancabermeja",
+        "celular": "3007598247",
+        "correo": "GILHAROLD036@GMAIL.COM",
+        "ciiu": "",
+        "moneda_extranjera": "No",
+        "declara_origen_fondos": "si",
+        "declara_info_incompleta": "si",
+        **extra,
+    }
+
+
+@pytest.fixture
+def contacto_completo(db: Any) -> Contacto:
+    return Contacto.objects.create(
+        nip="1098765432",
+        nombre="ANA MARIA ROJAS DIAZ",
+        nombres="ANA MARIA",
+        apellidos="ROJAS DIAZ",
+        tipo_documento="Cédula de ciudadanía",
+        lugar_nacimiento="Colombia",
+        moneda_extranjera="No",
+        declara_origen_fondos="si",
+        declara_info_incompleta="si",
+        celular="3001234567",
+        estado="habilitado",
+    )
+
+
+@pytest.fixture
+def moto_completa(contacto_completo: Contacto, linea: Linea) -> Moto:
+    """Moto cuyo propietario tiene el SARLAFT completo."""
+    return Moto.objects.create(placa="QWE45R", marca="HONDA", linea=linea.linea, contacto=contacto_completo)

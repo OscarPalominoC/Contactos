@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PaginaContactos } from "../features/contactos/PaginaContactos";
 import { contactoSchema } from "../services/esquemas";
-import { CONTACTO, paginado, renderizar, YO_ADMIN } from "./utilidades";
+import { CONTACTO, llenarSarlaft, OPCIONES_SARLAFT, paginado, renderizar, YO_ADMIN } from "./utilidades";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
 vi.mock("../services/apiClient", async (original) => ({
@@ -20,7 +20,9 @@ const FEBRERO_31 = { ...CONTACTO, nip: "3000000003", nombre: "FEBRERO TREINTA", 
 
 beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset();
-  api.get.mockResolvedValue({ data: paginado([CONTACTO, SIN_SOAT, FEBRERO_31]) });
+  api.get.mockImplementation(async (ruta: string) => ({
+    data: ruta === "/contactos/sarlaft/opciones" ? OPCIONES_SARLAFT : paginado([CONTACTO, SIN_SOAT, FEBRERO_31]),
+  }));
   api.patch.mockImplementation(async (_ruta: string, cuerpo: Record<string, unknown>) => ({ data: { ...CONTACTO, ...cuerpo } }));
   api.post.mockImplementation(async (_ruta: string, cuerpo: Record<string, unknown>) => ({ data: { ...CONTACTO, ...cuerpo } }));
 });
@@ -32,7 +34,7 @@ function ultimoCuerpo(metodo: typeof api.patch): Record<string, unknown> {
 /** La página de contactos es solo de búsqueda: se escribe un texto para que aparezcan resultados. */
 async function renderizarConBusqueda() {
   renderizar(<PaginaContactos />);
-  await userEvent.type(screen.getByLabelText("Buscar por documento o nombre"), "cliente");
+  await userEvent.type(screen.getByLabelText("Buscar por documento, nombre o placa"), "cliente");
 }
 
 async function editar(nombre: string) {
@@ -106,8 +108,8 @@ describe("Contactos: preferencias de contacto", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Nuevo contacto" }));
     const dialogo = screen.getByRole("dialog", { name: "Nuevo contacto" });
     expect(within(dialogo).getByRole("checkbox", { name: "Seleccionar todos los canales" })).toBeChecked();
-    await userEvent.type(within(dialogo).getByLabelText(/Documento/), "7654321");
-    await userEvent.type(within(dialogo).getByLabelText(/Nombre completo/), "Nueva Persona");
+    await userEvent.type(within(dialogo).getByLabelText(/Número de documento/), "7654321");
+    await llenarSarlaft(dialogo);
     await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(api.post).toHaveBeenCalled());
     expect(ultimoCuerpo(api.post)).toMatchObject({ contactar_cumpleanos: true, contactar_soat: true, contactar_rtm: true });
@@ -166,7 +168,7 @@ describe("Contactos: preferencias de contacto", () => {
     await screen.findByText("SIN SOAT");
     await userEvent.selectOptions(screen.getByLabelText("Canal de contacto"), "contactar_cumpleanos:true");
     await userEvent.selectOptions(screen.getByLabelText("Mes de cumpleaños"), "2");
-    await userEvent.type(screen.getByLabelText("Buscar por documento o nombre"), "ana");
+    await userEvent.type(screen.getByLabelText("Buscar por documento, nombre o placa"), "ana");
     await waitFor(() =>
       expect(api.get).toHaveBeenLastCalledWith(
         "/contactos",

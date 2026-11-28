@@ -8,14 +8,11 @@ import { useGuardar } from "../../utils/consultas";
 import { esCumpleanosValido, nombreMes } from "../../utils/formatters";
 import { DialogoFormulario, useFormulario } from "../formulario";
 import { cuerpoContacto, formularioContactoSchema, type FormularioContacto } from "./esquemas";
+import { CamposSarlaft, nombresFaltantes, sarlaftDesdeContacto, VACIO_SARLAFT, type CampoSarlaft } from "./sarlaft";
 
 const VACIO: FormularioContacto = {
-  nip: "",
-  nombre: "",
+  ...VACIO_SARLAFT,
   telefono: "",
-  celular: "",
-  correo: "",
-  direccion: "",
   dia_nac: "",
   mes_nac: "",
   estado: "habilitado",
@@ -38,12 +35,9 @@ function desdeContacto(c: Contacto): { valores: FormularioContacto; invalido: st
   return {
     invalido,
     valores: {
-      nip: c.nip,
-      nombre: c.nombre,
+      ...sarlaftDesdeContacto(c),
+      fecha_nacimiento: c.fecha_nacimiento ?? "",
       telefono: c.telefono,
-      celular: c.celular,
-      correo: c.correo,
-      direccion: c.direccion,
       dia_nac: !invalido && c.dia_nac ? String(c.dia_nac) : "",
       mes_nac: !invalido && c.mes_nac ? String(c.mes_nac) : "",
       estado: c.estado,
@@ -136,7 +130,7 @@ export function FormularioContactoDialogo({ contacto, alCerrar }: { contacto: Co
     guardar.mutate(cuerpoContacto(datos, edicion), { onError: erroresServidor });
   };
 
-  const cumpleCompleto = valores.dia_nac !== "" && valores.mes_nac !== "";
+  const cumpleCompleto = Boolean(valores.fecha_nacimiento) || (valores.dia_nac !== "" && valores.mes_nac !== "");
   // Sin fecha válida no hay a quién felicitar: el canal se bloquea hasta rectificar la fecha.
   const bloqueoCumple = cumpleInvalido && !cumpleCompleto ? "Corrija primero la fecha de cumpleaños." : undefined;
 
@@ -150,25 +144,29 @@ export function FormularioContactoDialogo({ contacto, alCerrar }: { contacto: Co
       error={guardar.error}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {edicion && contacto && contacto.sarlaft_faltantes.length > 0 && (
+          <div role="alert" className="insignia-aviso col-span-full flex items-start gap-2 rounded-lg border p-3 text-sm">
+            <AlertTriangle aria-hidden="true" size={18} className="mt-0.5 shrink-0" />
+            <span>Complete los datos del SARLAFT que faltan: {nombresFaltantes(contacto.sarlaft_faltantes)}.</span>
+          </div>
+        )}
+        <fieldset className="col-span-full">
+          <legend className="mb-2 text-sm font-semibold">Datos SARLAFT</legend>
+          <CamposSarlaft
+            valores={valores}
+            errores={errores}
+            alCambiar={(campo: CampoSarlaft, valor: string) => setValores((v) => ({ ...v, [campo]: valor }))}
+            nipBloqueado={edicion}
+            nipAyuda={edicion ? "El documento no se puede cambiar." : undefined}
+          />
+        </fieldset>
         <CampoTexto
-          etiqueta="Documento"
-          value={valores.nip}
-          onChange={cambiar("nip")}
-          error={errores.nip}
-          disabled={edicion}
-          ayuda={edicion ? "El documento no se puede cambiar." : undefined}
-          obligatorio
-        />
-        <CampoTexto etiqueta="Nombre completo" autoComplete="name" value={valores.nombre} onChange={cambiar("nombre")} error={errores.nombre} obligatorio />
-        <CampoTexto etiqueta="Celular" type="tel" autoComplete="tel" value={valores.celular} onChange={cambiar("celular")} error={errores.celular} />
-        <CampoTexto etiqueta="Teléfono fijo" type="tel" autoComplete="tel" value={valores.telefono} onChange={cambiar("telefono")} error={errores.telefono} />
-        <CampoTexto etiqueta="Correo" type="email" autoComplete="email" value={valores.correo} onChange={cambiar("correo")} error={errores.correo} />
-        <CampoTexto
-          etiqueta="Dirección"
-          autoComplete="street-address"
-          value={valores.direccion}
-          onChange={cambiar("direccion")}
-          error={errores.direccion}
+          etiqueta="Teléfono secundario"
+          type="tel"
+          autoComplete="tel"
+          value={valores.telefono}
+          onChange={cambiar("telefono")}
+          error={errores.telefono}
         />
         {cumpleInvalido && (
           <div role="alert" className="insignia-aviso col-span-full flex items-start gap-2 rounded-lg border p-3 text-sm">
@@ -179,14 +177,16 @@ export function FormularioContactoDialogo({ contacto, alCerrar }: { contacto: Co
             </span>
           </div>
         )}
+        {!valores.fecha_nacimiento && (
         <CampoCumpleanos
           etiqueta="Fecha de cumpleaños"
           dia={valores.dia_nac ? Number(valores.dia_nac) : null}
           mes={valores.mes_nac ? Number(valores.mes_nac) : null}
           alCambiar={(dia, mes) => setValores((v) => ({ ...v, dia_nac: dia ? String(dia) : "", mes_nac: mes ? String(mes) : "" }))}
           error={errores.dia_nac ?? errores.mes_nac}
-          ayuda="Solo día y mes; el año no se guarda."
+          ayuda="Solo si no conoce la fecha de nacimiento completa: día y mes, sin año."
         />
+        )}
         <CampoSeleccion
           etiqueta="Estado"
           value={valores.estado}
