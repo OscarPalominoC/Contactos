@@ -135,6 +135,22 @@ describe("Listados solo de búsqueda", () => {
     expect(within(tabla).queryByRole("link", { name: /Ver ficha/ })).toBeNull();
   });
 
+  it("contactos: muestra el correo de cada cliente y «—» cuando no tiene", async () => {
+    const SIN_CORREO = { ...CONTACTO, nip: "1000000002", nombre: "CLIENTE SIN CORREO", correo: "" };
+    api.get.mockImplementation(async (ruta: string) => ({
+      data: ruta === "/contactos" ? paginado([CONTACTO, SIN_CORREO]) : paginado([]),
+    }));
+    renderizar(<PaginaContactos />);
+    await userEvent.type(await screen.findByLabelText("Buscar por documento o nombre"), "cli");
+    const tabla = await screen.findByRole("table");
+    await within(tabla).findByRole("link", { name: "CLIENTE DE PRUEBA" });
+    expect(within(tabla).getByRole("columnheader", { name: /Correo/ })).toBeInTheDocument();
+    const conCorreo = within(tabla).getByRole("link", { name: "CLIENTE DE PRUEBA" }).closest("tr") as HTMLElement;
+    expect(within(conCorreo).getByText("cliente@ejemplo.test")).toBeInTheDocument();
+    const sinCorreo = within(tabla).getByRole("link", { name: "CLIENTE SIN CORREO" }).closest("tr") as HTMLElement;
+    expect(within(sinCorreo).getByText("—")).toBeInTheDocument();
+  });
+
   it("motos: busca por placa; la placa lleva al vehículo y el propietario (nombre) a su ficha", async () => {
     renderizar(<PaginaMotos />);
     expect(await screen.findByText("Busque una moto")).toBeInTheDocument();

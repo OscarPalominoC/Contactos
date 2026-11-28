@@ -95,6 +95,11 @@ export function PaginaContactos() {
       celda: (c) => formatearTelefono(c.celular),
     },
     {
+      clave: "correo",
+      titulo: "Correo",
+      celda: (c) => (c.correo ? <span className="break-all">{c.correo}</span> : "—"),
+    },
+    {
       clave: "cumple",
       titulo: "Cumpleaños",
       celda: (c) => cumpleanos(c.dia_nac, c.mes_nac),
