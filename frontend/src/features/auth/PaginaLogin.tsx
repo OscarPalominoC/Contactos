@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
 
-import { rutaPublica } from "../../app/base";
+import { archivoMarca, marcaActual } from "../../app/marca";
 import { useSesion } from "../../app/sesion";
 import { AvisoError } from "../../components/ui/Aviso";
 import { Boton } from "../../components/ui/Boton";
@@ -26,6 +26,7 @@ export function PaginaLogin() {
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState<ApiError | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const marca = marcaActual();
 
   if (estado === "autenticado" && usuario) {
     return <Navigate to={usuario.debe_cambiar_clave ? "/cambiar-clave" : "/"} replace />;
@@ -56,10 +57,10 @@ export function PaginaLogin() {
   return (
     <div className="glass-card w-full max-w-md p-6 lg:p-8">
       <div className="mb-6 flex items-center gap-3">
-        <img src={rutaPublica("favicon.svg")} alt="" width={48} height={48} />
+        <img src={archivoMarca("favicon.svg", marca)} alt="" width={48} height={48} />
         <div>
           <h1 className="text-2xl uppercase">Check Contactos</h1>
-          <p className="texto-secundario text-sm">CDA Check Motos</p>
+          <p className="texto-secundario text-sm">{marca.nombre}</p>
         </div>
       </div>
       <form onSubmit={enviar} noValidate className="flex flex-col gap-4">
@@ -89,7 +90,7 @@ export function PaginaLogin() {
         </Boton>
       </form>
       <p className="texto-secundario mt-6 text-xs">
-        Aviso de privacidad: este sistema trata datos personales de clientes de CDA Check Motos únicamente para
+        Aviso de privacidad: este sistema trata datos personales de clientes de {marca.nombre} únicamente para
         recordatorios de vencimiento de RTM y SOAT y para fidelización. El acceso queda registrado. Después de 5
         intentos fallidos la cuenta se bloquea durante 1 hora.
       </p>

@@ -9,6 +9,9 @@
 
 /* Identidad visual Check Ltda. (SKILLS/identidad-visual-check-ltda.md) sobre tokens de vidrio accesible */
 :root {
+  /* Fondos de la sede (ambos temas): Check Motos por defecto; la otra sede los reemplaza con [data-empresa]. */
+  --fondo-claro: url("/marcas/check_motos/fondo_app_claro.webp");
+  --fondo-oscuro: url("/marcas/check_motos/fondo_app_oscuro.webp");
   --brand-red: #d32f2f;
   --brand-red-hover: #b71c1c;
   --brand-blue: #1565c0;
@@ -44,9 +47,14 @@ html:not(.dark) {
   --text-main: #1e293b;
   --text-secondary: #475569;
   --text-focus: #b71c1c;
-  --fondo-app: url("/fondo_app_claro.webp");
+  --fondo-app: var(--fondo-claro);
   --fondo-base: #f4f6f8;
   color-scheme: light;
+}
+
+[data-empresa="motoestetica"] {
+  --fondo-claro: url("/marcas/motoestetica/fondo_app_claro.webp");
+  --fondo-oscuro: url("/marcas/motoestetica/fondo_app_oscuro.webp");
 }
 
 .dark {
@@ -59,7 +67,7 @@ html:not(.dark) {
   --text-main: #f5f1e8;
   --text-secondary: #a8b3c4;
   --text-focus: #ff8a8f;
-  --fondo-app: url("/fondo_app_oscuro.webp");
+  --fondo-app: var(--fondo-oscuro);
   --fondo-base: #07080b;
   color-scheme: dark;
 }

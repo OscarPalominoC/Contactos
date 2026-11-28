@@ -19,8 +19,18 @@ Aplicación web local de CDA Check Motos para gestionar contactos, motos, revisi
 Para levantar todo el stack (PostgreSQL 17 con `pg_trgm`, Backend Django 5 con Gunicorn e importación automática del dump legado, y Frontend React 18 con Nginx):
 
 ```bash
+cp .env.example .env   # elegir la sede con EMPRESA
 docker compose up -d --build
 ```
+
+**Sede (Check Ltda. tiene dos CDA):** `EMPRESA` en el `.env` junto a `docker-compose.yml` define el nombre, el logo, el favicon y los fondos de la aplicación y del admin:
+
+| `EMPRESA` | Sede |
+|---|---|
+| `check_motos` (predeterminado) | CDA Check Motos |
+| `motoestetica` | CDA Motoestética |
+
+Para cambiar de sede basta con editar `.env` y ejecutar `docker compose up -d` (no hace falta reconstruir: el contenedor del frontend escribe `config.js` al arrancar). Un valor desconocido detiene el arranque con un mensaje claro. Las imágenes de cada sede están en `frontend/public/marcas/<empresa>/` y se regeneran con `python scripts/generar_activos_visuales.py <empresa> <logo.jpg>`.
 
 - **Frontend (React SPA):** <http://localhost:5174> (configurable con `CHECK_FRONTEND_PORT`)
 - **Backend API REST:** <http://localhost:8080/api/v1> (configurable con `CHECK_BACKEND_PORT`)

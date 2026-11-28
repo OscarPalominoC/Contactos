@@ -9,7 +9,7 @@ from pathlib import Path
 
 import environ
 
-from config.validacion import validar_admin_url
+from config.validacion import EMPRESAS, validar_admin_url, validar_empresa
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -24,6 +24,9 @@ ALLOWED_HOSTS: list[str] = env.list("ALLOWED_HOSTS")
 if (ENVIRONMENT == "local" or DEBUG) and "*" not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append("*")
 ADMIN_URL: str = validar_admin_url(env.str("ADMIN_URL"))
+# Sede (Check Motos o Motoestética): mismo valor que usa el frontend para su nombre y logos.
+EMPRESA: str = validar_empresa(env.str("EMPRESA", default="check_motos"))
+NOMBRE_EMPRESA: str = EMPRESAS[EMPRESA]
 
 # Superadministrador inicial configurable por variables de entorno
 SUPERADMIN_NIP: str = env.str("SUPERADMIN_NIP", default="admin@admin.com")
@@ -154,7 +157,7 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Check Contactos API",
-    "DESCRIPTION": "API REST de CDA Check Motos: contactos, motos, RTM, SOAT y llamadas.",
+    "DESCRIPTION": f"API REST de {NOMBRE_EMPRESA}: contactos, motos, RTM, SOAT y llamadas.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SWAGGER_UI_DIST": "SIDECAR",

@@ -13,6 +13,7 @@ import { contactoSchema, type Contacto } from "../../services/esquemas";
 import { useLista } from "../../utils/consultas";
 import { MESES, cumpleanos, formatearTelefono } from "../../utils/formatters";
 import { MINIMO_BUSQUEDA, useRetardo, useTitulo } from "../../utils/hooks";
+import { marcaActual } from "../../app/marca";
 import { CANALES, FormularioContactoDialogo } from "./FormularioContacto";
 
 const OPCIONES_MES = MESES.map((mes, i) => ({
@@ -127,7 +128,7 @@ export function PaginaContactos() {
     <>
       <EncabezadoPagina
         titulo="Contactos"
-        descripcion="Clientes de CDA Check Motos."
+        descripcion={`Clientes de ${marcaActual().nombre}.`}
         acciones={
           puede("contactos.add_contacto") && (
             <Boton onClick={() => setEditando(null)} icono={<Plus aria-hidden="true" size={18} />}>

@@ -32,6 +32,8 @@ services:
     env_file:
       - ./backend/.env
     environment:
+      # Sede: check_motos o motoestetica (variable EMPRESA del .env junto a este archivo)
+      EMPRESA: ${EMPRESA:-check_motos}
       # Valores de respaldo o sobrescritura para Docker/Nginx
       DATABASE_URL: postgres://check_app:${DB_PASSWORD:-anWYoYdg2YBGup3g9L-ykdqozKCKaJ19}@db:5432/check_contactos
       ALLOWED_HOSTS: localhost,127.0.0.1,oscarpalomino.dev,www.oscarpalomino.dev,72.61.0.102,backend
@@ -71,6 +73,8 @@ services:
       backend:
         condition: service_healthy
     environment:
+      # Misma sede que el backend: define el nombre, el logo, el favicon y los fondos
+      EMPRESA: ${EMPRESA:-check_motos}
       VITE_PORT: 5177
       PORT: 5177
     ports:

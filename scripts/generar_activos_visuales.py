@@ -1,190 +1,109 @@
-"""Genera los activos visuales de Check Ltda. a partir de la imagen original:
-1. Extrae el logotipo circular con canal alfa antialiaseado.
-2. Genera favicon.svg, favicon.ico y favicon.png.
-3. Genera fondos de aplicación (claro y oscuro) compatibles con Glassmorphism y WCAG 2.1 AA.
+"""Genera los activos visuales de una sede de Check Ltda. a partir de su logo circular.
+
+Uso (desde la raíz del repositorio):
+    python scripts/generar_activos_visuales.py check_motos "ruta/logo check motos.jpg"
+    python scripts/generar_activos_visuales.py motoestetica "logo motoestética.jpg"
+
+Escribe en frontend/public/marcas/<empresa>/: logo.png (512), favicon.svg/.ico/.png y los fondos
+fondo_app_claro.webp / fondo_app_oscuro.webp (2000x1818): degradado con los colores de la sede y el
+logo atenuado a la derecha, para que no compita con el contenido de vidrio.
 """
+
+import argparse
 import base64
 import io
-import math
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+
+import numpy as np
+from PIL import Image, ImageDraw
 
 RAIZ = Path(__file__).resolve().parent.parent
-ORIGEN = Path("C:/Users/Oscar/.gemini/antigravity/brain/9310e9eb-91ed-47de-aabf-466f9e3ded00/.user_uploaded/media_1794707274916_a372ea28.jpg")
-PUBLIC = RAIZ / "frontend" / "public"
-DIST = RAIZ / "frontend" / "dist"
-SKILLS_IMG = RAIZ / "SKILLS" / "images"
+MARCAS = RAIZ / "frontend" / "public" / "marcas"
 
-# Coordenadas exactas del logo circular en la imagen original
-CX = 171.0
-CY = 109.0
-R = 48.0
-
-
-def extraer_logo(origen_path: Path) -> Image.Image:
-    """Extrae el logo circular con super-sampling y máscara antialiaseada."""
-    img = Image.open(origen_path).convert("RGBA")
-    pad = 2
-    box = (int(CX - R - pad), int(CY - R - pad), int(CX + R + pad), int(CY + R + pad))
-    recorte = img.crop(box)
-    w, h = recorte.size
-
-    # Máscara circular con supersampling 8x para bordes ultra-suaves
-    scale = 8
-    mascara = Image.new("L", (w * scale, h * scale), 0)
-    draw = ImageDraw.Draw(mascara)
-    ccx = (CX - box[0]) * scale
-    ccy = (CY - box[1]) * scale
-    rr = R * scale
-    draw.ellipse((ccx - rr, ccy - rr, ccx + rr, ccy + rr), fill=255)
-    mascara = mascara.resize((w, h), Image.Resampling.LANCZOS)
-    recorte.putalpha(mascara)
-
-    # Escalar a 512x512 y mejorar contraste/nitidez
-    master = recorte.resize((512, 512), Image.Resampling.LANCZOS)
-    master = ImageEnhance.Sharpness(master).enhance(1.35)
-    master = ImageEnhance.Color(master).enhance(1.15)
-    return master
+# Manchas de color del degradado: (color, x, y, sigma, fuerza) con x/y relativos al ancho/alto.
+PALETAS = {
+    "check_motos": {
+        "claro": ((244, 246, 248), [((236, 205, 212), 1.0, 0.0, 0.30, 1.0), ((205, 222, 240), 0.0, 1.0, 0.33, 1.0),
+                                    ((236, 230, 205), 0.45, 0.45, 0.18, 0.7)]),
+        "oscuro": ((7, 9, 10), [((60, 16, 20), 1.0, 0.0, 0.30, 1.0), ((12, 30, 58), 0.0, 1.0, 0.33, 1.0),
+                                ((48, 38, 14), 0.45, 0.45, 0.18, 0.8)]),
+    },
+    "motoestetica": {
+        "claro": ((244, 245, 246), [((238, 204, 208), 1.0, 0.0, 0.30, 1.0), ((214, 216, 222), 0.0, 1.0, 0.33, 1.0),
+                                    ((240, 232, 196), 0.45, 0.45, 0.18, 0.7)]),
+        "oscuro": ((8, 8, 9), [((66, 14, 18), 1.0, 0.0, 0.30, 1.0), ((34, 36, 42), 0.0, 1.0, 0.33, 1.0),
+                               ((54, 44, 10), 0.45, 0.45, 0.18, 0.8)]),
+    },
+}
+# Opacidad y brillo del logo en cada fondo.
+LOGO_EN_FONDO = {"claro": (0.22, 1.0), "oscuro": (0.42, 0.5)}
+ANCHO, ALTO = 2000, 1818
+LOGO_CENTRO, LOGO_LADO = (1531, 907), 782
 
 
-def generar_favicons(logo: Image.Image) -> None:
-    """Genera favicon.svg, favicon.ico y favicon.png."""
-    # 1. Favicon PNG y master logo
-    logo.save(PUBLIC / "logo-check.png", "PNG")
-    logo.resize((64, 64), Image.Resampling.LANCZOS).save(PUBLIC / "favicon.png", "PNG")
-
-    # 2. Favicon ICO con múltiples resoluciones
-    logo.save(PUBLIC / "favicon.ico", format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
-
-    # 3. Favicon SVG con imagen incrustada en alta definición y contorno vectorial de marca
-    buf = io.BytesIO()
-    logo.resize((128, 128), Image.Resampling.LANCZOS).save(buf, format="PNG")
-    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
-
-    svg_content = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <defs>
-    <clipPath id="circle-clip">
-      <circle cx="64" cy="64" r="62.5" />
-    </clipPath>
-    <filter id="subtle-shadow" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000" flood-opacity="0.25" />
-    </filter>
-  </defs>
-  <circle cx="64" cy="64" r="63" fill="#D32F2F" stroke="#FBC02D" stroke-width="1.5" filter="url(#subtle-shadow)" />
-  <g clip-path="url(#circle-clip)">
-    <image href="data:image/png;base64,{b64}" x="0" y="0" width="128" height="128" />
-  </g>
-</svg>
-"""
-    (PUBLIC / "favicon.svg").write_text(svg_content, encoding="utf-8")
-    print("Favicons generados exitosamente.")
+def recortar_circulo(origen: Path) -> Image.Image:
+    """Logo cuadrado → círculo con borde suavizado (supersampling 4x) y fondo transparente."""
+    logo = Image.open(origen).convert("RGB")
+    lado = min(logo.size)
+    logo = logo.crop(((logo.width - lado) // 2, (logo.height - lado) // 2, (logo.width + lado) // 2, (logo.height + lado) // 2))
+    ss = 4
+    mascara = Image.new("L", (lado * ss, lado * ss), 0)
+    radio, centro = (lado / 2 - 1.5) * ss, lado * ss / 2
+    ImageDraw.Draw(mascara).ellipse((centro - radio, centro - radio, centro + radio, centro + radio), fill=255)
+    logo.putalpha(mascara.resize((lado, lado), Image.Resampling.LANCZOS))
+    return logo
 
 
-def crear_orbe(ancho: int, alto: int, cx: int, cy: int, radio: int, color_rgb: tuple[int, int, int], opacidad: int) -> Image.Image:
-    """Crea una capa con un orbe de gradiente radial suave para fondo de vidrio."""
-    capa = Image.new("RGBA", (ancho, alto), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(capa)
-    bbox = (cx - radio, cy - radio, cx + radio, cy + radio)
-    draw.ellipse(bbox, fill=(*color_rgb, opacidad))
-    # Desenfoque gaussiano amplio para simular iluminación ambiental
-    return capa.filter(ImageFilter.GaussianBlur(radio * 0.45))
+def escalar(img: Image.Image, lado: int) -> Image.Image:
+    return img.resize((lado, lado), Image.Resampling.LANCZOS)
 
 
-def generar_fondos_glassmorphism(logo: Image.Image) -> None:
-    """Genera fondos claro y oscuro con orbes ambientales y marca de agua del logo de Check Ltda."""
-    ANCHO, ALTO = 2000, 1818
-
-    # Logo watermark preparado a 800x800
-    logo_wm = logo.resize((820, 820), Image.Resampling.LANCZOS)
-    wm_x = ANCHO - 880  # Cuadrante derecho para lucir detrás de paneles
-    wm_y = (ALTO - 820) // 2
-
-    # -------------------------------------------------------------
-    # 1. MODO CLARO (fondo_app_claro.webp)
-    # Base: #F4F6F8 (244, 246, 248)
-    # Colores: Rojo Automotriz #D32F2F, Azul Técnico #1565C0, Amarillo #FBC02D
-    # -------------------------------------------------------------
-    fondo_claro = Image.new("RGBA", (ANCHO, ALTO), (244, 246, 248, 255))
-
-    # Orbe Rojo suave superior
-    orbe_rojo = crear_orbe(ANCHO, ALTO, ANCHO - 350, 350, 600, (211, 47, 47), 38)
-    fondo_claro.alpha_composite(orbe_rojo)
-
-    # Orbe Azul suave inferior
-    orbe_azul = crear_orbe(ANCHO, ALTO, 350, ALTO - 450, 700, (21, 101, 192), 35)
-    fondo_claro.alpha_composite(orbe_azul)
-
-    # Orbe Amarillo cálido central
-    orbe_amarillo = crear_orbe(ANCHO, ALTO, ANCHO // 2, ALTO // 2, 500, (251, 192, 45), 30)
-    fondo_claro.alpha_composite(orbe_amarillo)
-
-    # Integrar marca de agua del logo con opacidad sutil (9% alfa)
-    wm_claro = logo_wm.copy()
-    r, g, b, a = wm_claro.split()
-    a = a.point(lambda p: int(p * 0.095))
-    wm_claro.putalpha(a)
-    fondo_claro.alpha_composite(wm_claro, (wm_x, wm_y))
-
-    # Guardar fondo claro WebP
-    fondo_claro_rgb = fondo_claro.convert("RGB")
-    fondo_claro_rgb.save(PUBLIC / "fondo_app_claro.webp", "WEBP", quality=92)
-    print("fondo_app_claro.webp generado.")
-
-    # -------------------------------------------------------------
-    # 2. MODO OSCURO (fondo_app_oscuro.webp)
-    # Base: #07080B (7, 8, 11)
-    # -------------------------------------------------------------
-    fondo_oscuro = Image.new("RGBA", (ANCHO, ALTO), (7, 8, 11, 255))
-
-    # Orbe Rojo profundo
-    orbe_rojo_dark = crear_orbe(ANCHO, ALTO, ANCHO - 400, 350, 650, (211, 47, 47), 55)
-    fondo_oscuro.alpha_composite(orbe_rojo_dark)
-
-    # Orbe Azul nocturno
-    orbe_azul_dark = crear_orbe(ANCHO, ALTO, 300, ALTO - 400, 750, (21, 101, 192), 50)
-    fondo_oscuro.alpha_composite(orbe_azul_dark)
-
-    # Orbe Ámbar suave
-    orbe_ambar_dark = crear_orbe(ANCHO, ALTO, ANCHO // 2 + 100, ALTO // 2, 550, (251, 192, 45), 45)
-    fondo_oscuro.alpha_composite(orbe_ambar_dark)
-
-    # Integrar marca de agua del logo con opacidad y resplandor (14% alfa)
-    wm_oscuro = logo_wm.copy()
-    r, g, b, a = wm_oscuro.split()
-    a = a.point(lambda p: int(p * 0.14))
-    wm_oscuro.putalpha(a)
-    fondo_oscuro.alpha_composite(wm_oscuro, (wm_x, wm_y))
-
-    # Guardar fondo oscuro WebP
-    fondo_oscuro_rgb = fondo_oscuro.convert("RGB")
-    fondo_oscuro_rgb.save(PUBLIC / "fondo_app_oscuro.webp", "WEBP", quality=92)
-    print("fondo_app_oscuro.webp generado.")
+def generar_logo_y_favicons(circulo: Image.Image, destino: Path) -> None:
+    escalar(circulo, 512).save(destino / "logo.png", optimize=True)
+    escalar(circulo, 64).save(destino / "favicon.png", optimize=True)
+    escalar(circulo, 256).save(destino / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+    buffer = io.BytesIO()
+    escalar(circulo, 192).save(buffer, "PNG", optimize=True)
+    datos = base64.b64encode(buffer.getvalue()).decode()
+    (destino / "favicon.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">\n'
+        f'  <image href="data:image/png;base64,{datos}" x="0" y="0" width="192" height="192" />\n</svg>\n',
+        encoding="utf-8",
+    )
 
 
-def sincronizar_copias():
-    """Copia los activos a dist/ y a SKILLS/images/ para mantener coherencia."""
-    archivos = ["fondo_app_claro.webp", "fondo_app_oscuro.webp", "favicon.svg", "logo-check.png"]
-    for nombre in archivos:
-        src = PUBLIC / nombre
-        if src.exists():
-            if DIST.exists():
-                (DIST / nombre).write_bytes(src.read_bytes())
-            if SKILLS_IMG.exists():
-                (SKILLS_IMG / nombre).write_bytes(src.read_bytes())
-    print("Sincronización a dist/ y SKILLS/images/ completada.")
+def generar_fondo(circulo: Image.Image, paleta: tuple, tema: str, destino: Path) -> None:
+    base, manchas = paleta
+    yy, xx = np.mgrid[0:ALTO, 0:ANCHO].astype(np.float32)
+    base_arr = np.array(base, np.float32)
+    img = np.broadcast_to(base_arr, (ALTO, ANCHO, 3)).copy()
+    for color, cx, cy, sigma, fuerza in manchas:
+        peso = np.exp(-(((xx - cx * ANCHO) ** 2 + (yy - cy * ALTO) ** 2) / (2 * (sigma * ANCHO) ** 2)))[..., None]
+        img += fuerza * peso * (np.array(color, np.float32) - base_arr)
+    img += np.random.default_rng(7).uniform(-0.75, 0.75, img.shape)  # tramado: evita bandas en el degradado
+    lienzo = Image.fromarray(np.clip(np.round(img), 0, 255).astype(np.uint8))
+
+    opacidad, brillo = LOGO_EN_FONDO[tema]
+    marca = escalar(circulo, LOGO_LADO)
+    rgb = Image.eval(marca.convert("RGB"), lambda v: int(v * brillo))
+    rgb.putalpha(marca.getchannel("A").point(lambda a: int(a * opacidad)))
+    lienzo.paste(rgb, (LOGO_CENTRO[0] - LOGO_LADO // 2, LOGO_CENTRO[1] - LOGO_LADO // 2), rgb)
+    lienzo.save(destino / f"fondo_app_{tema}.webp", "WEBP", quality=86, method=6)
 
 
-def main():
-    if not ORIGEN.exists():
-        raise FileNotFoundError(f"No se encontró la imagen original en {ORIGEN}")
-    print(f"Extrayendo logo desde {ORIGEN}...")
-    logo = extraer_logo(ORIGEN)
-    generar_favicons(logo)
-    generar_fondos_glassmorphism(logo)
-    sincronizar_copias()
-    print("Todos los activos visuales fueron creados y optimizados exitosamente.")
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("empresa", choices=sorted(PALETAS))
+    parser.add_argument("logo", type=Path, help="Logo circular de la sede (imagen cuadrada).")
+    args = parser.parse_args()
+    destino = MARCAS / args.empresa
+    destino.mkdir(parents=True, exist_ok=True)
+    circulo = recortar_circulo(args.logo)
+    generar_logo_y_favicons(circulo, destino)
+    for tema in ("claro", "oscuro"):
+        generar_fondo(circulo, PALETAS[args.empresa][tema], tema, destino)
+    print(f"Activos de {args.empresa} generados en {destino}")
 
 
 if __name__ == "__main__":
     main()
-

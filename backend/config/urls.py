@@ -8,7 +8,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, Spec
 from apps.comun.vistas import vista_salud
 from apps.cuentas.views import jwks
 
-admin.site.site_header = "Check Contactos — Administración"
+admin.site.site_header = f"Check Contactos — {settings.NOMBRE_EMPRESA}"
 admin.site.site_title = "Check Contactos"
 admin.site.index_title = "Gestión"
 
