@@ -1,0 +1,188 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SOPROTECO Usuarios API",
+    "version": "1.0.0",
+    "description": "API institucional de gestión de usuarios conforme al Índice Maestro §7.1 de SOPROTECO."
+  },
+  "paths": {
+    "/api/v1/usuarios": {
+      "post": {
+        "summary": "Registrar un nuevo usuario institucional",
+        "operationId": "crear_usuario",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Clave única para garantizar la idempotencia de la operación."
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Identificador de correlación para auditoría y logs."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsuarioCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuario creado satisfactoriamente",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error en reglas de negocio",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autorizado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado por rol o permisos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación sintáctica de datos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "UsuarioCreateRequest": {
+        "type": "object",
+        "required": ["email", "nombre_completo", "password"],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Correo corporativo del usuario."
+          },
+          "nombre_completo": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 150,
+            "description": "Nombres y apellidos completos."
+          },
+          "password": {
+            "type": "string",
+            "minLength": 12,
+            "description": "Contraseña robusta."
+          },
+          "rol": {
+            "type": "string",
+            "enum": ["ADMIN", "OPERADOR", "AUDITOR"],
+            "default": "OPERADOR"
+          }
+        }
+      },
+      "UsuarioResponse": {
+        "type": "object",
+        "required": ["id", "email", "nombre_completo", "rol", "is_active"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "nombre_completo": {
+            "type": "string"
+          },
+          "rol": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProblemDetail": {
+        "type": "object",
+        "required": ["title", "status", "request_id"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri",
+            "default": "about:blank"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
+

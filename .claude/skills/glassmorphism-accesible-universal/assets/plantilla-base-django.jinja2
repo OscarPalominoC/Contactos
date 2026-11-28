@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Portal Institucional Glassmorphism{% endblock %}</title>
+  
+  {# Inclusión de la hoja maestra de estilos Liquid Glass #}
+  <link rel="stylesheet" href="{% static 'css/liquid-glass.css' %}">
+</head>
+<body class="min-h-screen text-[#F5F1E8] bg-[#07080b]">
+  {# Enlace de salto accesible (WCAG 2.4.1) #}
+  <a href="#contenido-principal" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 glass-btn-primary">
+    Saltar al contenido principal
+  </a>
+
+  {# Orbes ambientales de fondo (Opción A) #}
+  <div class="liquid-ambient-bg" aria-hidden="true">
+    <div class="liquid-orb liquid-orb-red"></div>
+    <div class="liquid-orb liquid-orb-gold"></div>
+    <div class="liquid-orb liquid-orb-indigo"></div>
+  </div>
+
+  {# Barra de navegación flotante #}
+  <header class="glass-navbar sticky top-0 z-40 w-full px-6 py-3 flex items-center justify-between" role="banner">
+    <div class="flex items-center gap-3">
+      <span class="metallic-gold-text font-bold text-lg">SOPROTECO</span>
+    </div>
+    <nav aria-label="Navegación principal" class="hidden md:flex gap-2">
+      <a href="{% url 'home' %}" class="glass-nav-pill {% if request.resolver_match.url_name == 'home' %}active{% endif %}">Inicio</a>
+      <a href="{% url 'servicios' %}" class="glass-nav-pill {% if request.resolver_match.url_name == 'servicios' %}active{% endif %}">Servicios</a>
+      <a href="{% url 'reportes' %}" class="glass-nav-pill {% if request.resolver_match.url_name == 'reportes' %}active{% endif %}">Reportes</a>
+    </nav>
+  </header>
+
+  {# Contenedor principal con recepción de foco accesible #}
+  <main id="contenido-principal" tabindex="-1" class="relative z-10 max-w-7xl mx-auto p-6 outline-none">
+    {% if messages %}
+      <div role="status" aria-live="polite" class="sr-only">
+        {% for message in messages %}{{ message }}{% endfor %}
+      </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
+
