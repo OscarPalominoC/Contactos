@@ -147,6 +147,16 @@ describe("Listados solo de búsqueda", () => {
     expect(screen.getByRole("button", { name: "Editar moto ABC12D" })).toBeInTheDocument();
   });
 
+  it("motos: la búsqueda es solo por placa, sin filtro de marca", async () => {
+    renderizar(<PaginaMotos />);
+    const busqueda = await screen.findByRole("search");
+    expect(within(busqueda).queryByLabelText("Marca")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Buscar por placa"), "abc");
+    await screen.findByRole("link", { name: "ABC12D" });
+    expect(ultimosParametros("/motos")["filter[q]"]).toBe("abc");
+    expect(ultimosParametros("/motos")).not.toHaveProperty("filter[marca]");
+  });
+
   it.each([
     ["revisiones", PaginaRevisiones, "/revisiones", "Busque una revisión", "Buscar por placa o certificado", "CERT-001", "2026-11-06", "2027-11-06"],
     ["SOAT", PaginaSoat, "/soats", "Busque un SOAT", "Buscar por placa o póliza", "12345-MUNDIAL", "2026-11-07", "2027-11-07"],

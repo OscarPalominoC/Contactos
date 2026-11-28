@@ -42,7 +42,7 @@ En el formulario del contacto, **Preferencias de contacto** tiene una casilla po
 
 **Fecha de cumpleaños:** se elige en un calendario de enero a diciembre con los días de la semana del año en curso. Solo se guardan el día y el mes, por eso no hay selector de año. Las flechas del calendario (o RePág/AvPág) cambian de mes; **Limpiar** deja el contacto sin cumpleaños. El 29 de febrero siempre aparece, aunque el año en curso no sea bisiesto.
 
-**Llamadas de cumpleaños:** la tarjeta **Cumpleaños del periodo** lista a quienes cumplen años entre **Cumpleaños desde** y **Cumpleaños hasta** (por defecto, hoy). Funciona aunque el periodo cruce el fin de año. El nombre de cada cliente es un enlace a su ficha. La bitácora de cumpleaños también muestra el nombre con enlace, en lugar de la cédula.
+**Llamadas de cumpleaños:** la tarjeta **Cumpleaños del periodo** lista a quienes cumplen años entre **Cumpleaños desde** y **Cumpleaños hasta** (por defecto, hoy). Funciona aunque el periodo cruce el fin de año. El desplegable **Clientes fieles** deja solo a quienes compraron una revisión RTM o un SOAT en la empresa, para cualquiera de sus motos, en el **último año** o en los **últimos 2 a 5 años** (no cuentan los documentos anulados ni duplicados); con **Todos los clientes** no se filtra. El nombre de cada cliente es un enlace a su ficha. La bitácora de cumpleaños también muestra el nombre con enlace, en lugar de la cédula.
 
 ## Estados
 

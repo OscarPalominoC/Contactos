@@ -2,16 +2,31 @@
 
 `cumple_desde`/`cumple_hasta` buscan cumpleaños (día y mes, sin año) dentro de un rango de fechas,
 incluso si el rango cruza el fin de año. Un rango de 365 días o más trae a todos los que tienen fecha.
+
+`fiel_anos` (1 a 5) deja solo a los clientes fieles: los que, para alguna de sus motos, compraron en la
+empresa una RTM o un SOAT en los últimos N años (sin contar documentos anulados ni duplicados).
 """
 
 from datetime import date
 from typing import Any
 
 import django_filters
-from django.db.models import F, Q, QuerySet
+from django.db.models import Exists, F, OuterRef, Q, QuerySet
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.contactos.models import ESTADOS_CONTACTO, MESES, Contacto
+from apps.revisiones.models import ESTADOS_MANUALES, Revision, Soat
+
+ANOS_FIDELIDAD = range(1, 6)
+
+
+def hace_anos(hoy: date, anos: int) -> date:
+    """La misma fecha N años atrás; el 29 de febrero pasa al 28 si ese año no es bisiesto."""
+    try:
+        return hoy.replace(year=hoy.year - anos)
+    except ValueError:
+        return hoy.replace(year=hoy.year - anos, day=28)
 
 
 class FiltroContactos(django_filters.FilterSet):  # type: ignore[misc]
@@ -28,6 +43,12 @@ class FiltroContactos(django_filters.FilterSet):  # type: ignore[misc]
     cumple_hasta = django_filters.DateFilter(
         method="sin_filtrar", help_text="Cumpleaños hasta esta fecha (AAAA-MM-DD)."
     )
+    fiel_anos = django_filters.TypedChoiceFilter(
+        choices=[(n, str(n)) for n in ANOS_FIDELIDAD],
+        coerce=int,
+        method="filtrar_fieles",
+        help_text="Solo clientes con RTM o SOAT comprado en la empresa en los últimos N años (1 a 5).",
+    )
 
     class Meta:
         model = Contacto
@@ -41,7 +62,21 @@ class FiltroContactos(django_filters.FilterSet):  # type: ignore[misc]
             "contactar_rtm",
             "cumple_desde",
             "cumple_hasta",
+            "fiel_anos",
         ]
+
+    def filtrar_fieles(self, queryset: QuerySet[Contacto], nombre: str, anos: int) -> QuerySet[Contacto]:
+        if not anos:
+            return queryset
+        desde = hace_anos(timezone.localdate(), anos)
+        rtm = Revision.objects.exclude(estado__in=ESTADOS_MANUALES).filter(
+            moto__contacto_id=OuterRef("pk"), fecha_certificado__gte=desde
+        )
+        soat = Soat.objects.exclude(estado__in=ESTADOS_MANUALES).filter(
+            moto__contacto_id=OuterRef("pk"), fecha_soat__gte=desde
+        )
+        # Exists y no JOIN: un cliente con muchas motos o compras aparece una sola vez.
+        return queryset.filter(Exists(rtm) | Exists(soat))
 
     def sin_filtrar(self, queryset: QuerySet[Contacto], nombre: str, valor: Any) -> QuerySet[Contacto]:
         return queryset  # el rango se aplica completo en filter_queryset

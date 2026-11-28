@@ -193,6 +193,27 @@ describe("Llamadas: cumpleaños por periodo y nombre con enlace a la ficha", () 
     await waitFor(() => expect(ultimosParametros("/contactos")).toMatchObject({ "filter[cumple_desde]": hoy, "filter[cumple_hasta]": hoy }));
   });
 
+  it("por defecto lista a todos los clientes, sin filtro de fidelidad", async () => {
+    renderizar(<PaginaLlamadas />, { ruta: "/llamadas?pestana=cumpleanos" });
+    const tarjeta = await screen.findByRole("region", { name: "Cumpleaños del periodo" });
+    const fieles = within(tarjeta).getByLabelText("Clientes fieles");
+    expect(fieles).toHaveValue("");
+    await waitFor(() => expect(ultimosParametros("/contactos")).toMatchObject({ "filter[cumple_desde]": hoyBogota() }));
+    expect(ultimosParametros("/contactos")).not.toHaveProperty("filter[fiel_anos]");
+  });
+
+  it("el desplegable de clientes fieles ofrece de 1 a 5 años y filtra por compras recientes", async () => {
+    renderizar(<PaginaLlamadas />, { ruta: "/llamadas?pestana=cumpleanos" });
+    const tarjeta = await screen.findByRole("region", { name: "Cumpleaños del periodo" });
+    const fieles = within(tarjeta).getByLabelText("Clientes fieles");
+    const opciones = within(fieles).getAllByRole("option").map((o) => o.textContent);
+    expect(opciones).toEqual(["Todos los clientes", "Último año", "Últimos 2 años", "Últimos 3 años", "Últimos 4 años", "Últimos 5 años"]);
+    await userEvent.selectOptions(fieles, "Últimos 3 años");
+    await waitFor(() => expect(ultimosParametros("/contactos")).toMatchObject({ "filter[fiel_anos]": "3", "filter[cumple_desde]": hoyBogota() }));
+    await userEvent.selectOptions(fieles, "Todos los clientes");
+    await waitFor(() => expect(ultimosParametros("/contactos")).not.toHaveProperty("filter[fiel_anos]"));
+  });
+
   it("el historial de cumpleaños muestra el nombre como enlace y no la cédula", async () => {
     api.get.mockImplementation(async (ruta: string) =>
       ruta.startsWith("/llamadas-cumpleanos") ? { data: paginado([{ ...CUMPLE, nombre: "CLIENTE DE PRUEBA" }]) } : { data: paginado([]) },

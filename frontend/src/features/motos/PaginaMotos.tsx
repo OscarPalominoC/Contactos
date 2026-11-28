@@ -24,15 +24,13 @@ export function PaginaMotos() {
   useTitulo("Motos");
   const { puede } = useSesion();
   const [busqueda, setBusqueda] = useState("");
-  const [marca, setMarca] = useState("");
   const [editando, setEditando] = useState<Moto | null | undefined>(undefined);
   const q = useRetardo(busqueda);
-  const m = useRetardo(marca);
   // Solo búsqueda: sin placa escrita no se consulta.
   const buscando = q.replace(/[\s-]/g, "").length >= MINIMO_BUSQUEDA;
-  const lista = useLista("motos", motoSchema, { q, marca: m }, 25, { habilitada: buscando });
+  const lista = useLista("motos", motoSchema, { q }, 25, { habilitada: buscando });
   const { reiniciarPagina } = lista;
-  useEffect(() => reiniciarPagina(), [q, m, reiniciarPagina]);
+  useEffect(() => reiniciarPagina(), [q, reiniciarPagina]);
 
   const columnas: Columna<Moto>[] = [
     { clave: "placa", titulo: "Placa", celda: (x) => <EnlacePlaca placa={x.placa} />, ordenable: "placa" },
@@ -80,7 +78,6 @@ export function PaginaMotos() {
             onChange={(e) => setBusqueda(e.target.value)}
             ayuda={`Escriba al menos ${MINIMO_BUSQUEDA} caracteres de la placa.`}
           />
-          <CampoTexto etiqueta="Marca" type="search" value={marca} onChange={(e) => setMarca(e.target.value)} ayuda="Afina la búsqueda; nombre exacto, por ejemplo HONDA." />
         </div>
         {!buscando ? (
           <EstadoVacio

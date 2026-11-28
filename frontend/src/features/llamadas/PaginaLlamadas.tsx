@@ -40,6 +40,9 @@ const PESTANAS: { id: Pestana; texto: string; recurso: string; permiso: string }
 /** Horizonte por defecto de las llamadas por vencimiento (igual al del tablero). */
 const DIAS_HORIZONTE = 30;
 
+/** Clientes fieles: con RTM o SOAT comprado en la empresa en los últimos N años. */
+const OPCIONES_FIELES = [1, 2, 3, 4, 5].map((n) => ({ valor: String(n), texto: n === 1 ? "Último año" : `Últimos ${n} años` }));
+
 const OPCIONES_ESTADO = ESTADOS_LLAMADA.filter((e) => e !== "sin_estado").map((e) => ({ valor: e, texto: NOMBRES_ESTADO_LLAMADA[e] }));
 
 const formularioLlamadaSchema = z.object({
@@ -170,20 +173,21 @@ function Intentos({ estado, num }: { estado: string; num: number }) {
   );
 }
 
-/** Contactos cuyo cumpleaños (día y mes) cae en el periodo elegido; por defecto, hoy. */
+/** Contactos cuyo cumpleaños (día y mes) cae en el periodo elegido; por defecto, hoy. Opcionalmente, solo clientes fieles. */
 function ListaCumpleanos({ alLlamar }: { alLlamar: (nip: string) => void }) {
   const hoy = hoyBogota();
   const [rango, setRango] = useState<RangoFechas>({ desde: hoy, hasta: hoy });
   // Sin fechas se vuelve a «hoy»: un periodo vacío no debe listar a todos los contactos.
   const cambiarRango = (r: RangoFechas) => setRango(r.desde || r.hasta ? r : { desde: hoy, hasta: hoy });
+  const [fielAnos, setFielAnos] = useState("");
   const lista = useLista(
     "contactos",
     contactoSchema,
-    { cumple_desde: rango.desde, cumple_hasta: rango.hasta, estado: "habilitado", contactar_cumpleanos: "true" },
+    { cumple_desde: rango.desde, cumple_hasta: rango.hasta, estado: "habilitado", contactar_cumpleanos: "true", fiel_anos: fielAnos },
     50,
   );
   const { reiniciarPagina } = lista;
-  useEffect(() => reiniciarPagina(), [rango, reiniciarPagina]);
+  useEffect(() => reiniciarPagina(), [rango, fielAnos, reiniciarPagina]);
   const columnas: Columna<Contacto>[] = [
     { clave: "nombre", titulo: "Nombre", celda: (c) => <EnlaceContacto nip={c.nip} nombre={c.nombre} />, ordenable: "nombre" },
     { clave: "cumpleanos", titulo: "Cumpleaños", celda: (c) => cumpleanos(c.dia_nac, c.mes_nac), ordenable: "cumpleanos" },
@@ -208,6 +212,14 @@ function ListaCumpleanos({ alLlamar }: { alLlamar: (nip: string) => void }) {
           leyenda="Periodo de cumpleaños"
           etiquetaDesde="Cumpleaños desde"
           etiquetaHasta="Cumpleaños hasta"
+        />
+        <CampoSeleccion
+          etiqueta="Clientes fieles"
+          value={fielAnos}
+          onChange={(e) => setFielAnos(e.target.value)}
+          vacio="Todos los clientes"
+          opciones={OPCIONES_FIELES}
+          ayuda="Con revisión o SOAT comprado en la empresa en ese periodo."
         />
       </div>
       <TablaPaginada
