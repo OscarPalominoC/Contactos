@@ -15,7 +15,7 @@ export function EncabezadoPagina({ titulo, descripcion, acciones }: { titulo: st
 
 export function Tarjeta({ children, className = "", titulo }: { children: ReactNode; className?: string; titulo?: string }) {
   return (
-    <section className={`glass-card p-4 lg:p-6 ${className}`} aria-label={titulo}>
+    <section className={`glass-panel p-4 lg:p-6 ${className}`} aria-label={titulo}>
       {titulo && <h2 className="mb-4 text-lg font-bold">{titulo}</h2>}
       {children}
     </section>

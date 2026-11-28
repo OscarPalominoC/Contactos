@@ -42,7 +42,7 @@ export function Dialogo({ abierto, titulo, alCerrar, children, pie }: DialogoPro
         evento.preventDefault();
         alCerrar();
       }}
-      className="glass-card m-auto w-[min(40rem,calc(100vw-2rem))] p-0 text-[var(--text-main)] backdrop:bg-black/50"
+      className="glass-panel m-auto w-[min(40rem,calc(100vw-2rem))] p-0 text-[var(--text-main)] backdrop:bg-black/50"
     >
       {abierto && (
         <div className="flex max-h-[85vh] flex-col">

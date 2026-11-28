@@ -311,7 +311,7 @@ export function TarjetaRespaldo({ esAdmin = true }: { esAdmin?: boolean }) {
   const hayErrores = (analisis?.errores.length ?? 0) > 0;
 
   return (
-    <section aria-labelledby="titulo-respaldo" className="glass-card mt-6 p-6 overflow-hidden">
+    <section aria-labelledby="titulo-respaldo" className="glass-panel mt-6 p-6 overflow-hidden">
       {/* Pestañas de estilo explorador web */}
       <div
         role="tablist"

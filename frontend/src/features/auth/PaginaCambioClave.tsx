@@ -139,7 +139,7 @@ export function PaginaCambioClave() {
   useTitulo("Cambiar clave temporal");
   const { usuario, cerrar } = useSesion();
   return (
-    <div className="glass-card w-full max-w-md p-6 lg:p-8">
+    <div className="glass-panel w-full max-w-md p-6 lg:p-8">
       <h1 className="text-2xl uppercase">Cambie su clave</h1>
       <p className="texto-secundario mt-2 mb-6 text-sm">
         Hola, {usuario?.nombre}. Por seguridad debe reemplazar la clave temporal que le entregaron antes de continuar.

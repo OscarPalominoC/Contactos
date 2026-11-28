@@ -55,7 +55,7 @@ export function PaginaLogin() {
   };
 
   return (
-    <div className="glass-card w-full max-w-md p-6 lg:p-8">
+    <div className="glass-panel w-full max-w-md p-6 lg:p-8">
       <div className="mb-6 flex items-center gap-3">
         <img src={archivoMarca("favicon.svg", marca)} alt="" width={48} height={48} />
         <div>

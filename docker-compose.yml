@@ -80,7 +80,7 @@ services:
     ports:
       - "127.0.0.1:${CHECK_FRONTEND_PORT:-5177}:5173"
     healthcheck:
-      test: [ "CMD-SHELL", "wget -qO- http://localhost:5173/ || exit 1" ]
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:5173/ || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 3
