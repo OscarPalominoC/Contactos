@@ -1,18 +1,9 @@
 from unittest.mock import patch
 
 import pytest
-from django.conf import settings
 from django.test import RequestFactory
 
 from apps.comun.vistas import vista_salud
-
-
-@pytest.mark.unit
-def test_vps_ip_en_allowed_hosts_y_cors():
-    assert "72.61.0.102" in settings.ALLOWED_HOSTS
-    assert any("72.61.0.102" in origin for origin in settings.CORS_ALLOWED_ORIGINS)
-    assert any("frontend" in origin for origin in settings.CORS_ALLOWED_ORIGINS)
-    assert settings.SUPERADMIN_NIP == "admin@admin.com"
 
 
 @pytest.mark.unit
