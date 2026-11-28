@@ -33,8 +33,8 @@ def es_cliente_servidor_local(request: HttpRequest) -> bool:
         host = request.get_host().split(":")[0].strip().lower()
         if host in ("localhost", "127.0.0.1", "::1"):
             return True
-    except Exception:
-        pass
+    except Exception as exc:  # Host no permitido o mal formado: se decide por la IP de origen
+        logger.debug("No se pudo leer el Host de la petición: %s", exc)
 
     # 2. Comprobación por IP de origen (directa o reenviada por proxy inverso)
     x_forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
@@ -48,15 +48,11 @@ def es_cliente_servidor_local(request: HttpRequest) -> bool:
 
     # 3. IPs de interfaces de red locales
     try:
-        ips_locales = {
-            ip_info[4][0]
-            for ip_info in socket.getaddrinfo(socket.gethostname(), None)
-            if ip_info[4]
-        }
+        ips_locales = {ip_info[4][0] for ip_info in socket.getaddrinfo(socket.gethostname(), None) if ip_info[4]}
         if ip in ips_locales:
             return True
-    except Exception:
-        pass
+    except OSError as exc:
+        logger.debug("No se pudieron consultar las IPs locales: %s", exc)
 
     return False
 
@@ -76,7 +72,7 @@ def generar_nombre_archivo_respaldo(
     destino: Path, nombre_bd: str = "check_contactos", fecha: datetime | None = None
 ) -> Path:
     """Genera la ruta del archivo con nomenclatura estricta <nombre_bd>-DD-MM-YYYY.sql y sufijo si colisiona."""
-    fecha_ref = fecha or datetime.now()
+    fecha_ref = fecha or timezone.localtime()  # día de Bogotá, no el del reloj UTC del contenedor
     fecha_str = fecha_ref.strftime("%d-%m-%Y")
     nombre_base = f"{nombre_bd}-{fecha_str}.sql"
     archivo = destino / nombre_base
@@ -164,9 +160,9 @@ def obtener_ruta_configurada_display() -> str:
             datos = json.loads(ARCHIVO_CONFIG_RESPALDO.read_text(encoding="utf-8"))
             ruta_str = datos.get("ruta")
             if ruta_str:
-                return ruta_str
-        except Exception:
-            pass
+                return str(ruta_str)
+        except Exception as exc:
+            logger.warning("No se pudo leer la configuración de respaldo: %s", exc)
     return str(RUTA_DEFAULT_RESPALDOS)
 
 
@@ -181,8 +177,8 @@ def obtener_ruta_respaldo() -> Path:
                 if not ruta.exists():
                     try:
                         ruta.mkdir(parents=True, exist_ok=True)
-                    except Exception:
-                        pass
+                    except OSError as exc:
+                        logger.warning("No se pudo crear la carpeta de respaldo %s: %s", ruta, exc)
                 if ruta.exists() and ruta.is_dir():
                     return ruta
         except Exception as exc:
@@ -192,9 +188,7 @@ def obtener_ruta_respaldo() -> Path:
     return RUTA_DEFAULT_RESPALDOS
 
 
-def validar_ruta_servidor(
-    ruta_str: str, crear_si_no_existe: bool = True
-) -> tuple[bool, str, Path | None]:
+def validar_ruta_servidor(ruta_str: str, crear_si_no_existe: bool = True) -> tuple[bool, str, Path | None]:
     """Valida que una ruta exista en el disco del servidor, sea directorio y tenga permisos de escritura."""
     limpio = (ruta_str or "").strip()
     if not limpio:
@@ -265,7 +259,7 @@ def leer_estado_ejecucion() -> dict[str, Any]:
     """Lee el estado actual de ejecución desde el archivo de estado."""
     if ARCHIVO_ESTADO_RESPALDO.exists():
         try:
-            datos = json.loads(ARCHIVO_ESTADO_RESPALDO.read_text(encoding="utf-8"))
+            datos: dict[str, Any] = json.loads(ARCHIVO_ESTADO_RESPALDO.read_text(encoding="utf-8"))
             if datos.get("ejecutando"):
                 # Si lleva más de 15 minutos sin publicar avance, el proceso se considera abortado.
                 ultima_senal = datos.get("actualizado_en") or datos.get("iniciado_en")
@@ -362,7 +356,8 @@ def ejecutar_respaldo_consola(ruta_destino: Path | None = None) -> dict[str, Any
 
     with open(log_consola, "a", encoding="utf-8") as archivo_log:
         archivo_log.write(f"\n--- Inicio de respaldo por consola: {ahora.isoformat()} ---\n")
-        subprocess.Popen(
+        # Lista fija sin shell: intérprete y manage.py propios; la ruta ya fue validada antes de llegar aquí.
+        subprocess.Popen(  # noqa: S603
             comando,
             cwd=str(settings.BASE_DIR),
             stdout=archivo_log,
@@ -501,7 +496,7 @@ def explorar_directorio_servidor(ruta_str: str | None = None) -> dict[str, Any]:
     except PermissionError as exc:
         from apps.comun.excepciones import DatosInvalidos
 
-        raise DatosInvalidos(f"Permiso denegado al acceder a '{limpio}': {exc}")
+        raise DatosInvalidos(f"Permiso denegado al acceder a '{limpio}': {exc}") from exc
 
     carpetas.sort(key=str.lower)
     archivos_sql.sort(key=lambda a: a["nombre"].lower())
@@ -640,7 +635,8 @@ def ejecutar_restauracion_consola(ruta_archivo_str: str, importar_usuarios: bool
 
     with open(log_consola, "a", encoding="utf-8") as archivo_log:
         archivo_log.write(f"\n--- Inicio de restauración por consola: {ahora.isoformat()} ---\n")
-        subprocess.Popen(
+        # Lista fija sin shell: intérprete y manage.py propios; la ruta ya fue validada antes de llegar aquí.
+        subprocess.Popen(  # noqa: S603
             comando,
             cwd=str(settings.BASE_DIR),
             stdout=archivo_log,
@@ -654,4 +650,3 @@ def ejecutar_restauracion_consola(ruta_archivo_str: str, importar_usuarios: bool
         "archivo": ruta_archivo.name,
         "iniciado_en": ahora.isoformat(),
     }
-

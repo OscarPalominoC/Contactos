@@ -23,4 +23,3 @@ class CambioClaveRequerido(exceptions.PermissionDenied):
 class PermisoDenegado(exceptions.PermissionDenied):
     default_detail = "No tiene permiso para realizar esta acción."
     default_code = "permiso-denegado"
-

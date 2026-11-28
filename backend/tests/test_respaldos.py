@@ -9,7 +9,6 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 
 from apps.comun.servicios_respaldo import (
-    ARCHIVO_CONFIG_RESPALDO,
     ARCHIVO_ESTADO_RESPALDO,
     es_cliente_servidor_local,
     es_ruta_absoluta,
@@ -17,13 +16,11 @@ from apps.comun.servicios_respaldo import (
     generar_nombre_archivo_respaldo,
     guardar_ruta_respaldo,
     mapear_ruta_windows_a_posix,
-    obtener_estado_respaldo,
     obtener_ruta_respaldo,
     resolver_ruta_sistema,
     validar_ruta_servidor,
 )
-from apps.cuentas.models import Usuario
-from tests.conftest import ClienteApi, crear_usuario
+from tests.conftest import ClienteApi
 from tests.fabricas_dump import volcado_mysql, volcado_postgres
 from tests.test_importacion import DUMP_SINTETICO
 
@@ -216,8 +213,9 @@ def test_configurar_ruta_local_guarda_exitosamente(api_admin: ClienteApi, tmp_pa
 
 def test_generar_nombre_archivo_respaldo_nomenclatura_y_colisiones(tmp_path: Path):
     from datetime import datetime
+    from zoneinfo import ZoneInfo
 
-    fecha = datetime(2026, 11, 15, 14, 30)
+    fecha = datetime(2026, 11, 15, 14, 30, tzinfo=ZoneInfo("America/Bogota"))
     # Primer archivo del día
     archivo1 = generar_nombre_archivo_respaldo(tmp_path, "check_contactos", fecha)
     assert archivo1.name == "check_contactos-15-11-2026.sql"
@@ -234,6 +232,18 @@ def test_generar_nombre_archivo_respaldo_nomenclatura_y_colisiones(tmp_path: Pat
     # Tercer archivo -> sufijo _02
     archivo3 = generar_nombre_archivo_respaldo(tmp_path, "check_contactos", fecha)
     assert archivo3.name == "check_contactos-15-11-2026_02.sql"
+
+
+def test_nombre_de_respaldo_sin_fecha_usa_el_dia_de_bogota_y_no_el_de_utc(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime
+
+    from django.utils import timezone
+
+    # 15-nov 23:30 en Bogotá ya es 16-nov 04:30 en UTC (el reloj del contenedor).
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 11, 16, 4, 30, tzinfo=UTC))
+    assert generar_nombre_archivo_respaldo(tmp_path).name == "check_contactos-15-11-2026.sql"
 
 
 def test_es_servidor_endpoint(api_admin: ClienteApi):
@@ -274,7 +284,7 @@ def test_es_servidor_docker_gateway_con_host_local(api_admin: ClienteApi):
     - X-Real-IP: 172.19.0.1 (gateway Docker = la máquina host)
     - X-Forwarded-For: 172.19.0.1
     - REMOTE_ADDR: 172.19.0.4 (IP interna del contenedor frontend)
-    
+
     Esto DEBE considerarse local porque:
     1. El Host dice localhost (solo el servidor puede acceder a localhost)
     2. La IP del gateway Docker (172.19.0.0/16) corresponde a la máquina host
@@ -290,7 +300,7 @@ def test_es_servidor_docker_gateway_con_host_local(api_admin: ClienteApi):
     assert resp.status_code == 200
     assert resp.data["es_servidor"] is True
 
-    # Escenario 2: Servidor accede via 127.0.0.1:5174, Nginx reenvia 
+    # Escenario 2: Servidor accede via 127.0.0.1:5174, Nginx reenvia
     resp2 = api_admin.get(
         ES_SERVIDOR_URL,
         HTTP_HOST="127.0.0.1:5174",
@@ -327,27 +337,48 @@ def test_es_servidor_docker_gateway_con_host_local(api_admin: ClienteApi):
 def test_es_cliente_servidor_local_con_ips_docker():
     """TDD: Prueba directa de la función es_cliente_servidor_local con escenarios Docker."""
     from django.test import RequestFactory
+
     rf = RequestFactory()
-    
+
     # Gateway Docker + Host localhost = local (servidor accediendo desde localhost)
-    req = rf.get("/", HTTP_HOST="localhost:5174", REMOTE_ADDR="172.19.0.4",
-                 HTTP_X_REAL_IP="172.19.0.1", HTTP_X_FORWARDED_FOR="172.19.0.1")
+    req = rf.get(
+        "/",
+        HTTP_HOST="localhost:5174",
+        REMOTE_ADDR="172.19.0.4",
+        HTTP_X_REAL_IP="172.19.0.1",
+        HTTP_X_FORWARDED_FOR="172.19.0.1",
+    )
     assert es_cliente_servidor_local(req) is True
-    
+
     # Gateway Docker + Host 127.0.0.1 = local
-    req2 = rf.get("/", HTTP_HOST="127.0.0.1:5174", REMOTE_ADDR="172.19.0.4",
-                  HTTP_X_REAL_IP="172.19.0.1", HTTP_X_FORWARDED_FOR="172.19.0.1")
+    req2 = rf.get(
+        "/",
+        HTTP_HOST="127.0.0.1:5174",
+        REMOTE_ADDR="172.19.0.4",
+        HTTP_X_REAL_IP="172.19.0.1",
+        HTTP_X_FORWARDED_FOR="172.19.0.1",
+    )
     assert es_cliente_servidor_local(req2) is True
-    
+
     # IP LAN real + Host remoto = NO local (otro dispositivo en la red)
-    req3 = rf.get("/", HTTP_HOST="192.168.1.50:5174", REMOTE_ADDR="172.19.0.4",
-                  HTTP_X_REAL_IP="192.168.1.100", HTTP_X_FORWARDED_FOR="192.168.1.100")
+    req3 = rf.get(
+        "/",
+        HTTP_HOST="192.168.1.50:5174",
+        REMOTE_ADDR="172.19.0.4",
+        HTTP_X_REAL_IP="192.168.1.100",
+        HTTP_X_FORWARDED_FOR="192.168.1.100",
+    )
     assert es_cliente_servidor_local(req3) is False
-    
+
     # Host remoto aunque X-Real-IP sea gateway Docker = NO local
     # (un dispositivo remoto no accede por localhost)
-    req4 = rf.get("/", HTTP_HOST="192.168.1.50:5174", REMOTE_ADDR="172.19.0.4",
-                  HTTP_X_REAL_IP="172.19.0.1", HTTP_X_FORWARDED_FOR="172.19.0.1")
+    req4 = rf.get(
+        "/",
+        HTTP_HOST="192.168.1.50:5174",
+        REMOTE_ADDR="172.19.0.4",
+        HTTP_X_REAL_IP="172.19.0.1",
+        HTTP_X_FORWARDED_FOR="172.19.0.1",
+    )
     assert es_cliente_servidor_local(req4) is False
 
 
@@ -389,9 +420,7 @@ def test_ejecutar_respaldo_conflicto_si_ya_ejecutando(mock_estado: MagicMock, ap
 
 @patch("apps.comun.management.commands.respaldar_base_datos.subprocess.run")
 @patch("apps.comun.management.commands.respaldar_base_datos.buscar_pg_dump")
-def test_comando_management_respalda_y_depura_antiguos(
-    mock_pg_dump: MagicMock, mock_run: MagicMock, tmp_path: Path
-):
+def test_comando_management_respalda_y_depura_antiguos(mock_pg_dump: MagicMock, mock_run: MagicMock, tmp_path: Path):
     mock_pg_dump.return_value = "pg_dump.exe"
     mock_proc = MagicMock()
     mock_proc.returncode = 0
@@ -419,6 +448,7 @@ def test_comando_management_respalda_y_depura_antiguos(
 # ==============================================================================
 # Pruebas TDD para Exploración de Archivos y Restauración / Carga de Respaldo
 # ==============================================================================
+
 
 def test_explorar_rechaza_dispositivo_remoto(api_admin: ClienteApi):
     resp = api_admin.get(EXPLORAR_URL, REMOTE_ADDR="192.168.1.150")
@@ -532,6 +562,7 @@ def test_restaurar_exitoso_lanza_consola(mock_popen: MagicMock, api_admin: Clien
 
 def test_subir_respaldo_rechaza_remoto(api_admin: ClienteApi):
     from django.core.files.uploadedfile import SimpleUploadedFile
+
     archivo = SimpleUploadedFile("backup.sql", b"SELECT 1;", content_type="application/sql")
     resp = api_admin.post(
         SUBIR_URL,
@@ -544,6 +575,7 @@ def test_subir_respaldo_rechaza_remoto(api_admin: ClienteApi):
 
 def test_subir_respaldo_rechaza_no_sql(api_admin: ClienteApi):
     from django.core.files.uploadedfile import SimpleUploadedFile
+
     archivo = SimpleUploadedFile("script.py", b"print('hola')", content_type="text/x-python")
     resp = api_admin.post(
         SUBIR_URL,
@@ -557,7 +589,9 @@ def test_subir_respaldo_rechaza_no_sql(api_admin: ClienteApi):
 
 def test_subir_respaldo_exitoso(api_admin: ClienteApi, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from django.core.files.uploadedfile import SimpleUploadedFile
+
     from apps.comun import servicios_respaldo
+
     monkeypatch.setattr(servicios_respaldo, "obtener_ruta_respaldo", lambda: tmp_path)
 
     archivo = SimpleUploadedFile("mi_backup.sql", b"CREATE TABLE x();", content_type="application/sql")

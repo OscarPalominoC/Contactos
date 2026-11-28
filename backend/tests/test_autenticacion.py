@@ -247,7 +247,9 @@ def test_cambio_de_clave_sigue_revocando(api: ClienteApi, admin_usuario: Usuario
     anterior = api.cookies[settings.REFRESH_COOKIE_NAME].value
     cabecera = csrf(api)
     auth = {"HTTP_AUTHORIZATION": f"Bearer {acceso}"}
-    cambio = api.post("/api/v1/auth/cambio-clave", {"clave_actual": CLAVE, "clave_nueva": "Otra-Clave-Muy-Larga-7"}, **auth)
+    cambio = api.post(
+        "/api/v1/auth/cambio-clave", {"clave_actual": CLAVE, "clave_nueva": "Otra-Clave-Muy-Larga-7"}, **auth
+    )
     assert cambio.status_code == 200
     api.cookies[settings.REFRESH_COOKIE_NAME] = anterior  # el cambio emite una cookie nueva; se reusa la previa
     assert api.post(REFRESH, **cabecera).status_code == 401

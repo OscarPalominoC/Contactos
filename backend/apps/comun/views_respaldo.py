@@ -1,11 +1,8 @@
 """Vistas API para consulta, configuración y ejecución del respaldo de la base de datos."""
 
 import logging
-from typing import Any
 
-logger = logging.getLogger(__name__)
-
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.request import Request
@@ -41,6 +38,8 @@ from apps.comun.servicios_respaldo import (
 )
 from apps.comun.vistas import IdempotenciaMixin
 from apps.cuentas.permisos import CambioClaveCompletado, SoloAdministrador
+
+logger = logging.getLogger(__name__)
 
 
 class VistaEsServidor(APIView):
@@ -183,13 +182,13 @@ class VistaExplorarArchivosRespaldo(APIView):
         description="Lista subdirectorios y archivos .sql en la ruta indicada del servidor. Restringido al equipo servidor.",
         tags=["Respaldos"],
         parameters=[
-            {
-                "name": "ruta",
-                "in": "query",
-                "required": False,
-                "description": "Ruta absoluta de la carpeta a explorar. Si se omite, se usa la configurada de respaldos.",
-                "schema": {"type": "string"},
-            }
+            OpenApiParameter(
+                name="ruta",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description="Ruta absoluta de la carpeta a explorar. Si se omite, se usa la configurada de respaldos.",
+            )
         ],
         responses={200: ExploracionRutaResponseSerializer},
     )
@@ -266,7 +265,9 @@ class VistaSubirRespaldo(APIView):
         summary="Subir archivo .sql de respaldo al servidor",
         description="Carga un archivo de respaldo al disco del servidor para su posterior restauración.",
         tags=["Respaldos"],
-        request={"multipart/form-data": {"type": "object", "properties": {"archivo": {"type": "string", "format": "binary"}}}},
+        request={
+            "multipart/form-data": {"type": "object", "properties": {"archivo": {"type": "string", "format": "binary"}}}
+        },
         responses={201: SubirRespaldoResponseSerializer},
     )
     def post(self, request: Request) -> Response:
@@ -282,5 +283,3 @@ class VistaSubirRespaldo(APIView):
         resultado = guardar_archivo_respaldo_subido(archivo)
         serializer = SubirRespaldoResponseSerializer(resultado)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
-
-

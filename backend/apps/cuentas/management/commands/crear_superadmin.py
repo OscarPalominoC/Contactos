@@ -1,9 +1,11 @@
 """Crea o actualiza el superadministrador definido en variables de entorno o argumentos."""
 
 from typing import Any
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandParser
 from django.db import transaction
+
 from apps.cuentas.models import Usuario
 
 
@@ -52,4 +54,3 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(f"Superadministrador {usuario.nip} ({usuario.nombre}) {accion} exitosamente.")
         )
-

@@ -5,8 +5,9 @@ import json
 from datetime import timedelta
 from typing import Any
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Model
+from django.http import HttpRequest, JsonResponse
 from django.utils import timezone
 from rest_framework import mixins, viewsets
 from rest_framework.request import Request
@@ -16,8 +17,6 @@ from rest_framework.serializers import BaseSerializer
 from apps.comun.excepciones import Conflicto, DatosInvalidos
 from apps.comun.middleware import request_id_actual
 from apps.comun.models import ClaveIdempotencia, RegistroAuditoria
-from django.db import connection
-from django.http import HttpRequest, JsonResponse
 
 
 def vista_salud(request: HttpRequest) -> JsonResponse:

@@ -1,8 +1,11 @@
 from io import StringIO
 from unittest.mock import patch
+
 import pytest
 from django.core.management import call_command
+
 from apps.cuentas.models import Usuario
+
 
 @pytest.mark.django_db
 def test_crear_superadmin_comando_exitoso():
@@ -23,6 +26,7 @@ def test_crear_superadmin_comando_exitoso():
     assert usuario.check_password("ClaveSuperSegura2026!")
     assert "exitosamente" in out.getvalue()
 
+
 @pytest.mark.django_db
 def test_crear_superadmin_idempotente():
     out = StringIO()
@@ -32,6 +36,7 @@ def test_crear_superadmin_idempotente():
     assert usuario.check_password("P2!")
     assert Usuario.objects.filter(nip="admin@admin.com").count() == 1
 
+
 @pytest.mark.django_db
 def test_crear_superadmin_sin_password_omite():
     out = StringIO()
@@ -39,4 +44,3 @@ def test_crear_superadmin_sin_password_omite():
         call_command("crear_superadmin", nip="admin@admin.com", stdout=out)
         assert not Usuario.objects.filter(nip="admin@admin.com").exists()
         assert "SUPERADMIN_PASSWORD no está definida" in out.getvalue()
-

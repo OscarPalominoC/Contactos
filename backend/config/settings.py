@@ -9,6 +9,8 @@ from pathlib import Path
 
 import environ
 
+from config.validacion import validar_admin_url
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 env = environ.Env()
@@ -19,12 +21,9 @@ ENVIRONMENT: str = env.str("ENVIRONMENT", default="production")
 DEBUG: bool = env.bool("DEBUG", default=False) and ENVIRONMENT == "local"
 SECRET_KEY: str = env.str("SECRET_KEY")
 ALLOWED_HOSTS: list[str] = env.list("ALLOWED_HOSTS")
-if ENVIRONMENT == "local" or DEBUG:
-    if "*" not in ALLOWED_HOSTS:
-        ALLOWED_HOSTS.append("*")
-ADMIN_URL: str = env.str("ADMIN_URL")
-if ADMIN_URL.strip("/") == "admin":
-    raise environ.ImproperlyConfigured("ADMIN_URL no puede ser la ruta predeterminada /admin/.")
+if (ENVIRONMENT == "local" or DEBUG) and "*" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append("*")
+ADMIN_URL: str = validar_admin_url(env.str("ADMIN_URL"))
 
 # Superadministrador inicial configurable por variables de entorno
 SUPERADMIN_NIP: str = env.str("SUPERADMIN_NIP", default="admin@admin.com")
