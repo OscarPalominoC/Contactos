@@ -203,6 +203,8 @@ export const abonoSchema = z.object({
   valor_letras: texto,
   estado: z.enum(ESTADOS_ABONO),
   estado_nombre: texto,
+  sede: z.enum(["check_motos", "motoestetica"]),
+  sede_nombre: texto,
   usado_en: textoNulo,
   usado_por: texto,
   observacion_uso: texto,

@@ -44,7 +44,21 @@ class TestCrear:
         assert cuerpo["estado"] == "activo"
         assert cuerpo["fecha"]
         assert cuerpo["creado_por"] == "USUARIO DE PRUEBA 900002"
+        assert cuerpo["sede"] == "check_motos"
+        assert cuerpo["sede_nombre"] == "CDA Check Motos"
         assert RegistroAuditoria.objects.filter(accion="crear", modelo="abonos.Abono").exists()
+
+    def test_guarda_la_sede_donde_se_creo(self, api_usuario: ClienteApi, moto_completa: Moto, settings: Any) -> None:
+        settings.EMPRESA = "motoestetica"
+        respuesta = abono(api_usuario, moto_completa.placa)
+        assert respuesta.status_code == 201, respuesta.json()
+        assert respuesta.json()["sede_nombre"] == "CDA Motoestética"
+        assert Abono.objects.get(pk=1).sede == "motoestetica"
+
+    def test_la_sede_no_se_elige(self, api_usuario: ClienteApi, moto_completa: Moto) -> None:
+        respuesta = abono(api_usuario, moto_completa.placa, sede="motoestetica")
+        assert respuesta.status_code == 422
+        assert "sede" in respuesta.json()["errors"]
 
     def test_consecutivo_correlativo_y_anulado_conserva_numero(
         self, api_usuario: ClienteApi, api_admin: ClienteApi, moto_completa: Moto
@@ -190,6 +204,7 @@ class TestReciboYConsultas:
         }
         assert recibo["leyenda"] == "NO SE HACE DEVOLUCIÓN DE DINERO"
         assert recibo["abono"]["consecutivo"] == 1
+        assert recibo["abono"]["sede_nombre"] == "CDA Check Motos"
         assert recibo["valor_soat"] == 50000
         assert recibo["valor_rtm"] is None
         assert recibo["total"] == 50000

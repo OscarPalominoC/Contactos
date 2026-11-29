@@ -3,6 +3,9 @@
 from django.db import models
 
 from apps.comun.models import Auditable
+from config.validacion import EMPRESAS
+
+SEDES = list(EMPRESAS.items())
 
 TIPOS_ABONO = [("rtm", "Revisión técnico-mecánica"), ("soat", "SOAT")]
 ESTADOS_ABONO = [("activo", "Activo"), ("usado", "Usado"), ("anulado", "Anulado")]
@@ -34,6 +37,8 @@ class Abono(Auditable):
     valor = models.PositiveIntegerField("valor (pesos)")
     valor_letras = models.CharField("valor en letras", max_length=255)
     estado = models.CharField(max_length=10, choices=ESTADOS_ABONO, default="activo", db_index=True)
+    # Sede donde se creó el recibo (EMPRESA del servidor): el recibo es el mismo para las dos sedes de CHECK LTDA.
+    sede = models.CharField(max_length=20, choices=SEDES, default="check_motos", editable=False)
     usado_en = models.DateTimeField(null=True, blank=True)
     usado_por = models.CharField(max_length=255, blank=True, default="")
     observacion_uso = models.CharField(max_length=500, blank=True, default="")

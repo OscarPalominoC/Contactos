@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from django.conf import settings
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -20,6 +21,7 @@ VALOR_MAXIMO = 999_999_999
 class AbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
     tipo_nombre = serializers.CharField(source="get_tipo_display", read_only=True)
     estado_nombre = serializers.CharField(source="get_estado_display", read_only=True)
+    sede_nombre = serializers.CharField(source="get_sede_display", read_only=True)
     nip_contacto = serializers.CharField(source="contacto_id", read_only=True)
     revision = serializers.CharField(source="revision_id", read_only=True, allow_null=True)
     soat = serializers.CharField(source="soat_id", read_only=True, allow_null=True)
@@ -40,6 +42,8 @@ class AbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
             "valor_letras",
             "estado",
             "estado_nombre",
+            "sede",
+            "sede_nombre",
             "usado_en",
             "usado_por",
             "observacion_uso",
@@ -86,6 +90,7 @@ class AbonoEscrituraSerializer(SerializerEstricto):
             placa=moto.placa,
             tipo_vehiculo=moto.get_tipo_vehiculo_display() if moto.tipo_vehiculo else "",
             valor_letras=numero_a_letras(datos["valor"]),
+            sede=settings.EMPRESA,
         )
         return abono
 

@@ -64,6 +64,7 @@ export function PaginaReciboAbono() {
             <p className="text-sm font-semibold">RECIBO DE ABONO</p>
             <p className="text-2xl font-extrabold">No. {abono.consecutivo}</p>
             <p className="text-sm">Fecha: {formatearFecha(abono.fecha.slice(0, 10))}</p>
+            <p className="text-sm">Sede: {abono.sede_nombre}</p>
           </div>
         </header>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 py-3 text-sm">
