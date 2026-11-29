@@ -112,6 +112,9 @@ COLUMNAS: tuple[str, ...] = (
 )
 NUMERICAS = {"nip", "celular"}  # la planilla original los trae como número
 CARACTERES_INVALIDOS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+ESTILOS = "xl/styles.xml"
+FORMATO_FECHA = 164  # primer id libre para formatos propios de Excel
+EPOCA_EXCEL = date(1899, 12, 30)  # día 0 de las fechas de Excel (sistema 1900)
 
 
 def contactos_del_periodo(desde: date, hasta: date) -> list[Any]:
@@ -132,21 +135,44 @@ def _letra(columna: int) -> str:
     return chr(ord("A") + columna)  # 25 columnas: A–Y
 
 
-def _celda(referencia: str, campo: str, valor: Any) -> str:
+def _estilo_fecha(estilos: str) -> tuple[str, int]:
+    """Agrega al final de los estilos de la plantilla uno de fecha dd/mm/aaaa y devuelve su índice."""
+    formato = f'<numFmt numFmtId="{FORMATO_FECHA}" formatCode="dd/mm/yyyy"/>'
+    if "<numFmts" in estilos:
+        estilos = re.sub(
+            r'<numFmts count="(\d+)">', lambda m: f'<numFmts count="{int(m.group(1)) + 1}">{formato}', estilos, count=1
+        )
+    else:
+        estilos = re.sub(r"(<styleSheet[^>]*>)", rf'\1<numFmts count="1">{formato}</numFmts>', estilos, count=1)
+    encabezado = re.search(r'<cellXfs count="(\d+)">', estilos)
+    if encabezado is None:
+        raise ValueError("La plantilla SARLAFT no tiene estilos de celda (cellXfs).")
+    cantidad = int(encabezado.group(1))
+    xf = f'<xf numFmtId="{FORMATO_FECHA}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+    estilos = estilos.replace(encabezado.group(0), f'<cellXfs count="{cantidad + 1}">', 1)
+    estilos = estilos.replace("</cellXfs>", xf + "</cellXfs>", 1)
+    return estilos, cantidad
+
+
+def _celda(referencia: str, campo: str, valor: Any, estilo_fecha: int) -> str:
     if valor in (None, ""):
         return ""
-    texto = valor.isoformat() if isinstance(valor, date) else str(valor)
+    if isinstance(valor, date):
+        # Fecha de Excel (número de serie con formato de fecha), no texto: se puede ordenar y filtrar.
+        return f'<c r="{referencia}" s="{estilo_fecha}"><v>{(valor - EPOCA_EXCEL).days}</v></c>'
+    texto = str(valor)
     if campo in NUMERICAS and texto.isdigit() and not texto.startswith("0") and len(texto) <= 15:
         return f'<c r="{referencia}"><v>{texto}</v></c>'
     limpio = escape(CARACTERES_INVALIDOS.sub("", texto))
     return f'<c r="{referencia}" t="inlineStr"><is><t xml:space="preserve">{limpio}</t></is></c>'
 
 
-def _filas(contactos: list[Any]) -> str:
+def _filas(contactos: list[Any], estilo_fecha: int) -> str:
     salida = []
     for numero, contacto in enumerate(contactos, start=FILA_INICIAL):
         celdas = "".join(
-            _celda(f"{_letra(i)}{numero}", campo, getattr(contacto, campo)) for i, campo in enumerate(COLUMNAS)
+            _celda(f"{_letra(i)}{numero}", campo, getattr(contacto, campo), estilo_fecha)
+            for i, campo in enumerate(COLUMNAS)
         )
         salida.append(f'<row r="{numero}" spans="1:25">{celdas}</row>')
     return "".join(salida)
@@ -156,10 +182,14 @@ def generar_planilla(contactos: list[Any]) -> bytes:
     """Copia la plantilla tal cual (hojas, estilos, listas y validaciones, también las x14) y escribe desde la fila 3."""
     salida = io.BytesIO()
     with zipfile.ZipFile(PLANTILLA) as plantilla, zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as libro:
+        estilos, estilo_fecha = _estilo_fecha(plantilla.read(ESTILOS).decode("utf-8"))
         for parte in plantilla.infolist():
             contenido = plantilla.read(parte.filename)
-            if parte.filename == HOJA_CONTRAPARTES:
-                hoja = contenido.decode("utf-8").replace("</sheetData>", _filas(contactos) + "</sheetData>", 1)
+            if parte.filename == ESTILOS:
+                contenido = estilos.encode("utf-8")
+            elif parte.filename == HOJA_CONTRAPARTES:
+                filas = _filas(contactos, estilo_fecha)
+                hoja = contenido.decode("utf-8").replace("</sheetData>", filas + "</sheetData>", 1)
                 ultima = FILA_INICIAL + len(contactos) - 1 if contactos else 2
                 hoja = re.sub(r'<dimension ref="[^"]*"/>', f'<dimension ref="A1:Y{ultima}"/>', hoja, count=1)
                 contenido = hoja.encode("utf-8")

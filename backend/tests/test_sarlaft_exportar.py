@@ -94,6 +94,17 @@ class TestPlanilla:
         ]
         assert '<dimension ref="A1:Y3"/>' in hoja
 
+    def test_fecha_de_nacimiento_es_fecha_de_excel(self, escenario: dict[str, Any]) -> None:
+        """Se envía como fecha de Excel (no como texto AAAA-MM-DD), mostrada como dd/mm/aaaa."""
+        escenario["dueno"].fecha_nacimiento = date(1985, 3, 17)
+        libro = leer(generar_planilla([escenario["dueno"]]))
+        celda = libro["Contrapartes"]["E3"]
+        assert celda.is_date
+        assert celda.value.date() == date(1985, 3, 17)
+        assert celda.number_format == "dd/mm/yyyy"
+        # El estilo nuevo no cambia el de las celdas de la plantilla.
+        assert libro["Contrapartes"]["E2"].number_format == "General"
+
     def test_textos_se_escapan(self, escenario: dict[str, Any]) -> None:
         escenario["dueno"].direccion = 'CRA 4 <#5> & "LOCAL"'
         libro = leer(generar_planilla([escenario["dueno"]]))
