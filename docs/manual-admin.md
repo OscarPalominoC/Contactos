@@ -107,7 +107,7 @@ Desde **Tablero → Cargar respaldo** (solo un administrador, y solo desde el eq
 - **Desactivar una cuenta:** cierra todas sus sesiones al instante.
 - **Política de claves (desarrollo local):** mínimo 5 caracteres; se permite incluir nombre o documento. Solo se impide repetir la clave actual o una de las 3 anteriores. Se define en `AUTH_PASSWORD_VALIDATORS` (`backend/config/settings.py`); para producción conviene volver a exigir longitud ≥ 12 y los validadores de similitud, claves comunes y solo numéricas.
 - **Cambiar el propio nombre:** cada usuario lo hace desde su nombre en la barra superior (`PATCH /api/v1/auth/yo`, queda en la auditoría). No disponible mientras la clave sea temporal.
-- **Auditoría de accesibilidad:** `scripts\e2e.ps1` corre axe-core (WCAG 2.1 A/AA) en todas las pantallas. Contra Docker: `E2E_URL=http://localhost:5174` y, si no está descargado el navegador de Playwright, `E2E_CANAL=chrome`.
+- **Pruebas de punta a punta y auditoría de accesibilidad:** `bash scripts/e2e.sh` (Git Bash) levanta un stack aislado con base vacía, prueba el nginx, siembra cuentas de prueba y corre en Docker todas las pruebas de Playwright, incluida la auditoría axe-core (WCAG 2.1 A/AA) de todas las pantallas en modo claro y oscuro. Al terminar lo borra todo; no toca la base de trabajo.
 
 ## Operación
 

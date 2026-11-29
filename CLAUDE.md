@@ -27,9 +27,11 @@ Cargarlas según la tarea:
   docker compose --profile pruebas run --rm pruebas-backend sh -c "ruff check apps tests && ruff format --check apps tests && mypy apps && python manage.py makemigrations --check --dry-run"
   docker compose --profile pruebas run --rm pruebas-frontend sh -c "npx vitest run --coverage && npx tsc -b && npx eslint ."
   docker compose --profile pruebas build                                     # si cambian requirements*.txt o package.json
+  bash scripts/e2e.sh                                                        # E2E: humo de nginx, roles, raíz y accesibilidad (stack aislado)
+  bash scripts/e2e.sh npx playwright test e2e/roles.spec.ts                  # E2E de un solo archivo
   ```
 
-  Los servicios de pruebas montan el código en vivo. Si Docker Desktop está apagado: `docker desktop start`.
+  Los servicios de pruebas montan el código en vivo. Para usar la app localmente por HTTP: `docker compose -f docker-compose.yml -f docker-compose.local.yml up -d`. Si Docker Desktop está apagado: `docker desktop start`.
 - **Migraciones:** se generan dentro del contenedor (`pruebas-backend python manage.py makemigrations <app> -n <nombre>`). Nunca editar una migración ya aplicada; los cambios de roles y permisos van en una migración nueva de `cuentas`.
 - **Base de Docker con datos reales:** antes de migrar o importar, hacer un respaldo (`docker exec check_db pg_dump -U check_app -d check_contactos -Fc > respaldos/<nombre>.dump`). `importar_legado` vacía y recarga las tablas: va **antes** de `importar_sarlaft`, nunca después.
 - **Git:** commits en español con el estilo `feat(ámbito): …` / `fix(ámbito): …`. El despliegue sale de `main`. El push por SSH pide la frase de la llave: si falla, pedir al usuario `ssh-add ~/.ssh/id_ed25519`.
