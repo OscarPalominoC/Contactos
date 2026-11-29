@@ -24,3 +24,5 @@ frontend/.vite/
 .superpowers/
 # Planillas con datos personales (SARLAFT)
 /*.xlsx
+# Resultados de Playwright (cambian en cada corrida)
+frontend/test-results/

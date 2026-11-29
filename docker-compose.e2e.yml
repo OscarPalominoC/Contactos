@@ -1,0 +1,53 @@
+# Stack aislado para pruebas de punta a punta (proyecto "check-e2e"): base vacía propia, sin puertos al host
+# y sin montar el volcado legado ni las credenciales. Se usa con scripts/e2e.sh:
+#   docker compose -p check-e2e -f docker-compose.yml -f docker-compose.e2e.yml ...
+services:
+  db:
+    container_name: check_e2e_db
+    ports: !reset []
+
+  backend:
+    container_name: check_e2e_backend
+    ports: !reset []
+    environment:
+      # HTTP sin TLS dentro de la red de prueba: sin redirección a HTTPS ni cookies Secure
+      ENVIRONMENT: local
+      DEBUG: "false"
+      CARGAR_BASE_DATOS: "false"
+      SUPERADMIN_PASSWORD: ""
+    volumes: !reset
+      - e2e_keys:/app/backend/keys
+      - e2e_logs:/app/logs
+      - e2e_static:/app/backend/staticfiles
+
+  frontend:
+    container_name: check_e2e_frontend
+    ports: !reset []
+
+  # Navegador: comparte la red del frontend, así entra por http://localhost como un usuario real.
+  e2e:
+    profiles: [ "e2e" ]
+    image: mcr.microsoft.com/playwright:v1.56.1-noble
+    network_mode: "service:frontend"
+    depends_on:
+      frontend:
+        condition: service_healthy
+    working_dir: /app/frontend
+    environment:
+      E2E_URL: http://localhost:5173/contactos/
+      E2E_ADMIN_NIP: ${E2E_ADMIN_NIP:-}
+      E2E_ADMIN_CLAVE: ${E2E_ADMIN_CLAVE:-}
+      E2E_USUARIO_NIP: ${E2E_USUARIO_NIP:-}
+      E2E_USUARIO_CLAVE: ${E2E_USUARIO_CLAVE:-}
+      # Auditoría de accesibilidad (e2e/accesibilidad.spec.ts): recorre todo con la cuenta administradora
+      E2E_NIP: ${E2E_ADMIN_NIP:-}
+      E2E_CLAVE: ${E2E_ADMIN_CLAVE:-}
+      CI: "1"
+    volumes:
+      - ./frontend:/app/frontend
+    command: [ "npx", "playwright", "test" ]
+
+volumes:
+  e2e_keys:
+  e2e_logs:
+  e2e_static:

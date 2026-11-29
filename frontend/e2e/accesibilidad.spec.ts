@@ -4,12 +4,14 @@ import { expect, test, type Page } from "@playwright/test";
 declare const process: { env: Record<string, string | undefined> };
 
 /**
- * Auditoría WCAG 2.1 AA con axe-core contra la aplicación real (backend + datos importados).
- * Requiere: backend en 127.0.0.1:8000, frontend en localhost:5173 y las variables
- * E2E_NIP / E2E_CLAVE de una cuenta sin clave temporal (scripts/e2e.ps1 la crea y la borra).
+ * Auditoría WCAG 2.1 AA con axe-core contra el stack aislado check-e2e (bash scripts/e2e.sh).
+ * E2E_NIP / E2E_CLAVE son la cuenta administradora que siembra frontend/e2e/semilla.py.
+ * Las rutas son relativas a la app (/contactos/): "login", no "/login".
  */
 const NIP = process.env.E2E_NIP ?? "";
 const CLAVE = process.env.E2E_CLAVE ?? "";
+// Prefijo de la app (basename del router) tomado de E2E_URL, p. ej. "/contactos".
+const BASE = new URL(process.env.E2E_URL ?? "http://localhost:5173/contactos/").pathname.replace(/\/$/, "");
 const ETIQUETAS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 async function auditar(page: Page, nombre: string) {
@@ -26,11 +28,11 @@ async function navegar(page: Page, ruta: string) {
   await page.evaluate((r) => {
     window.history.pushState({}, "", r);
     window.dispatchEvent(new PopStateEvent("popstate"));
-  }, ruta);
+  }, BASE + ruta);
 }
 
 async function ingresar(page: Page) {
-  await page.goto("/login");
+  await page.goto("login");
   await page.getByLabel(/Usuario/).fill(NIP);
   await page.getByLabel(/Contraseña/).fill(CLAVE);
   await page.getByRole("button", { name: "Ingresar" }).click();
@@ -51,7 +53,7 @@ const PANTALLAS: { ruta: string; titulo: RegExp }[] = [
 
 test.describe("Accesibilidad WCAG 2.1 AA", () => {
   test("login sin violaciones", async ({ page }) => {
-    await page.goto("/login");
+    await page.goto("login");
     await expect(page.getByRole("button", { name: "Ingresar" })).toBeVisible();
     await expect(page).toHaveTitle("Iniciar sesión · Check Contactos");
     await auditar(page, "login");
@@ -75,7 +77,7 @@ test.describe("Accesibilidad WCAG 2.1 AA", () => {
     await ingresar(page);
     await navegar(page, "/contactos");
     // Contactos es solo de búsqueda: se busca y se entra a la ficha por el nombre.
-    await page.getByLabel("Buscar por documento o nombre").fill("mar");
+    await page.getByLabel("Buscar por documento, nombre o placa").fill("mar");
     const primerNombre = page.getByRole("table").getByRole("link").first();
     await expect(primerNombre).toBeVisible();
     await auditar(page, "resultados de búsqueda de contactos");
@@ -104,7 +106,8 @@ test.describe("Accesibilidad WCAG 2.1 AA", () => {
       await expect(banner).not.toContainText("Barrancabermeja");
       await expect(banner.getByRole("button", { name: /Activar modo/ })).toHaveText("");
       await expect(banner.getByRole("button", { name: "Cerrar sesión" })).toHaveText("");
-      const usuario = banner.getByRole("button", { name: /^Cuenta/ });
+      // El botón de la cuenta muestra el primer nombre; la semilla crea a "ADMINISTRADORA DE PRUEBA".
+      const usuario = banner.getByRole("button", { name: "Administradora" });
       await usuario.click();
       await expect(page.getByRole("button", { name: "Cambiar nombre" })).toBeFocused();
       await auditar(page, `menú de usuario (${tema})`);
