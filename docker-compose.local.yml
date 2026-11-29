@@ -1,9 +1,0 @@
-# Uso local por HTTP (sin TLS) en http://localhost:5177/contactos/:
-#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
-# backend/.env trae ENVIRONMENT=production (redirección a HTTPS y cookies Secure), que solo sirve detrás
-# del nginx del VPS con certificado. Este archivo lo cambia a "local" sin tocar el .env. No usar en el VPS.
-services:
-  backend:
-    environment:
-      ENVIRONMENT: local
-      DEBUG: "false"

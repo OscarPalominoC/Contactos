@@ -53,6 +53,9 @@ comprobar "/ redirige" "/contactos/" "$(ubicacion http://127.0.0.1:5173/)"
 comprobar "/login redirige" "/contactos/login" "$(ubicacion http://127.0.0.1:5173/login)"
 comprobar "/motos?x=1 conserva la consulta" "/contactos/motos?x=1" "$(ubicacion 'http://127.0.0.1:5173/motos?x=1')"
 comprobar "/contactos/login sirve la app" "" "$(ubicacion http://127.0.0.1:5173/contactos/login)"
+# Tras ingresar, el router deja la dirección en /contactos (sin barra): al recargar debe volver al Tablero.
+comprobar "/contactos sin barra va al Tablero" "/contactos/" "$(ubicacion http://127.0.0.1:5173/contactos)"
+comprobar "/contactos?x=1 conserva la consulta" "/contactos/?x=1" "$(ubicacion 'http://127.0.0.1:5173/contactos?x=1')"
 comprobar "config.js de la sede" 'window.__CHECK_CONFIG__ = { empresa: "check_motos" };' "$(pedir http://127.0.0.1:5173/contactos/config.js)"
 
 if [ "$FALLAS" -gt 0 ]; then echo "==> $FALLAS comprobaciones fallaron"; exit 1; fi
