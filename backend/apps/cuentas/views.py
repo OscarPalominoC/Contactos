@@ -2,6 +2,7 @@
 
 import contextlib
 import hmac
+import logging
 from typing import Any
 
 from django.conf import settings
@@ -14,7 +15,6 @@ from django.views.decorators.http import require_GET
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -42,6 +42,7 @@ from apps.cuentas.serializers import (
 from apps.cuentas.servicios import cambiar_clave, registrar_ingreso, reiniciar_clave
 
 MENSAJE_CREDENCIALES = "Credenciales inválidas."
+registro = logging.getLogger(__name__)
 
 
 def _vida_acceso() -> int:
@@ -136,16 +137,25 @@ class RefreshView(VistaPublica):
         _verificar_csrf(request)
         token = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
         if not token:
-            raise AuthenticationFailed("No hay sesión activa.")
+            return self._sin_sesion(request, "No hay sesión activa.")
         try:
             anterior = RefreshToken(token)  # type: ignore[arg-type]
             usuario = Usuario.objects.get(nip=anterior["sub"])
-        except (TokenError, Usuario.DoesNotExist, KeyError) as exc:
-            raise AuthenticationFailed("La sesión expiró o fue revocada.") from exc
+        except (TokenError, Usuario.DoesNotExist, KeyError):
+            return self._sin_sesion(request, "La sesión expiró o fue revocada.")
         if not usuario.is_active:
-            raise AuthenticationFailed("La sesión expiró o fue revocada.")
+            return self._sin_sesion(request, "La sesión expiró o fue revocada.")
         anterior.blacklist()
         return _respuesta_con_tokens(RefreshToken.for_user(usuario))
+
+    @staticmethod
+    def _sin_sesion(request: Request, detalle: str) -> Response:
+        """401 RFC 7807 esperado (visita sin sesión): se registra como INFO, no como WARNING de django.request."""
+        registro.info("Refresco sin sesión válida: %s", request.path)
+        respuesta = problema(401, detalle, "authentication_failed", request.path)
+        respuesta["WWW-Authenticate"] = 'Bearer realm="api"'
+        respuesta._has_been_logged = True  # type: ignore[attr-defined]
+        return respuesta
 
 
 class LogoutView(VistaPublica):

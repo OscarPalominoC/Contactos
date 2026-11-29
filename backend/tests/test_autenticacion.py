@@ -1,5 +1,6 @@
 """Login, refresh con rotación, logout, cambio obligatorio de clave, bloqueo y JWKS."""
 
+import logging
 from typing import Any
 
 import jwt
@@ -111,6 +112,17 @@ def test_refresh_sin_csrf_es_rechazado(api: ClienteApi, admin_usuario: Usuario) 
 
 def test_refresh_sin_cookie(api: ClienteApi) -> None:
     assert api.post(REFRESH, **csrf(api)).status_code == 401
+
+
+def test_refresh_anonimo_es_401_sin_warning(api: ClienteApi, caplog: pytest.LogCaptureFixture) -> None:
+    cabecera = csrf(api)
+    caplog.clear()
+    with caplog.at_level(logging.DEBUG):
+        respuesta = api.post(REFRESH, **cabecera)
+    assert respuesta.status_code == 401
+    assert respuesta["Content-Type"].startswith("application/problem+json")
+    avisos = [r for r in caplog.records if r.name == "django.request" and r.levelno >= logging.WARNING]
+    assert avisos == []
 
 
 def test_refresh_usuario_desactivado(api: ClienteApi, admin_usuario: Usuario) -> None:
