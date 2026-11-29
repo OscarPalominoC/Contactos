@@ -32,11 +32,12 @@ zona_horaria: America/Bogota
 | Exportar SARLAFT | Sí | No | No | No |
 | Usuarios y Admin | Sí | No | No | No |
 
-La matriz se carga con la migración `cuentas/0002_roles.py`; los permisos de abonos con `cuentas/0003_permisos_abonos.py` y el de SARLAFT con `cuentas/0004_permiso_exportar_sarlaft.py`. Los abonos no se editan ni se borran (ni en el Admin, donde son solo de consulta). El consecutivo de los recibos empieza en 1 y no deja huecos. Para cambiarla, cree una migración nueva; no edite una migración ya aplicada.
+La matriz se carga con la migración `cuentas/0002_roles.py`; los permisos de abonos con `cuentas/0003_permisos_abonos.py` y el de SARLAFT con `cuentas/0004_permiso_exportar_sarlaft.py`. Los abonos no se editan ni se borran (ni en el Admin, donde son solo de consulta). El consecutivo de los recibos empieza en 1 y no deja huecos. El recibo es el mismo para las dos sedes de CHECK LTDA.; cada abono guarda la sede donde se creó (`EMPRESA` del servidor) y el recibo la muestra. Para cambiarla, cree una migración nueva; no edite una migración ya aplicada.
 
 ## SARLAFT
 
-- **Importación inicial de la planilla diligenciada** (por defecto solo simula y escribe el informe en `logs/importacion-sarlaft-<fecha>.md`):
+- **Cómo se llena en producción:** el SARLAFT es nuevo para la empresa, así que **no se importa de golpe** en el servidor de entrega. Se toma poco a poco: al registrar cada RTM se piden los datos de quien trae la moto (el propietario o el presentante). La importación de abajo existe solo para el ambiente de pruebas.
+- **Importación de una planilla diligenciada** (solo pruebas; por defecto solo simula y escribe el informe en `logs/importacion-sarlaft-<fecha>.md`):
 
   ```bash
   docker compose run --rm -v "<ruta>/Planilla.xlsx:/data/planilla.xlsx:ro" backend python manage.py importar_sarlaft /data/planilla.xlsx
@@ -44,7 +45,7 @@ La matriz se carga con la migración `cuentas/0002_roles.py`; los permisos de ab
   ```
 
   Un contacto que ya existe solo se completa (nunca se sobrescribe un dato que ya tenga); uno nuevo se crea. Las filas sin documento o con valores fuera de las listas quedan en **Rechazos de importación** (tabla `sarlaft`). Repetirla no cambia el resultado. En Git Bash use `MSYS_NO_PATHCONV=1` y la ruta como `F:/...`.
-- **Exportación:** menú **SARLAFT** de la aplicación. Toma las RTM del período (por fecha del certificado; no cuentan anuladas ni duplicadas). Por cada RTM va la persona que trajo la moto (el presentante si se registró, si no el propietario), una sola vez. Cada descarga queda en la auditoría con el período, las filas y los excluidos.
+- **Exportación:** menú **SARLAFT** de la aplicación. Toma las RTM del período (por fecha del certificado; no cuentan anuladas ni duplicadas). Por cada RTM va la persona que trajo la moto (el presentante si se registró, si no el propietario), una sola vez. Cada descarga queda en la auditoría con el período, las filas y los excluidos. La fecha de nacimiento va como fecha de Excel (no como texto), con formato `dd/mm/aaaa`.
 - **Plantilla:** `backend/apps/contactos/plantillas/sarlaft.xlsx` (sin datos de clientes). Si la entidad cambia el formato, regenérela con `python scripts/generar_plantilla_sarlaft.py "<planilla nueva>.xlsx"` y actualice `apps/contactos/sarlaft_listas.py` desde la hoja `_Listas`.
 
 ## Importación del legado
@@ -85,6 +86,8 @@ Huérfanos que se conservaron (la empresa decide qué hacer con ellos):
 
 Desde **Tablero → Cargar respaldo** (solo un administrador, y solo desde el equipo servidor) o con `manage.py restaurar_base_datos --origen <ruta.sql>`.
 
+**Antes de cargar cualquier respaldo, pregunte de dónde viene:** del **software antiguo** (el sistema anterior, un volcado SQL de MySQL de alrededor de 2009) o del **software actual** (Check Contactos, PostgreSQL). Son formatos y procesos distintos; cargar uno creyendo que es el otro puede dañar los datos. Confirme que el tipo que muestra el análisis (paso 1) coincide con lo que le dijeron; si no coincide, no continúe.
+
 1. **Análisis previo.** Antes de tocar nada, el archivo se analiza y el diálogo muestra el tipo (PostgreSQL o volcado MySQL legado), las tablas que se importarán, las que no, y la cantidad de cuentas. Un archivo incompleto (sin la marca final, por ejemplo una subida cortada o un disco lleno) se bloquea con el motivo «incompleto» y no se modifica la base.
 2. **Respaldo previo automático.** Si el análisis es válido, se crea un respaldo de la base actual en la carpeta de respaldos configurada. Si no se puede crear, la restauración se cancela y la base no cambia.
 3. **Importación todo o nada.** El volcado MySQL se importa en una sola transacción: si algo falla, la base queda exactamente como estaba. El progreso se muestra por tabla (1/10 … 10/10) y, en las demás etapas, con un texto («Analizando archivo…», «Creando respaldo previo…»). Si un archivo corrupto falla a mitad de la importación, la base queda intacta y el error indica la tabla con datos ilegibles. El respaldo previo nunca borra, al depurar los antiguos, el archivo que se está restaurando.
@@ -111,6 +114,7 @@ Desde **Tablero → Cargar respaldo** (solo un administrador, y solo desde el eq
 
 ## Operación
 
+- **Servidor de entrega:** un equipo local de la empresa, en la red interna y sin HTTPS. Allí se levanta con `docker compose -f docker-compose.yml -f docker-compose.local.yml up -d` (`ENVIRONMENT=local`: sin redirección a HTTPS ni cookies `Secure`, que impedirían ingresar por HTTP).
 - **Arranque:** `scripts\iniciar.ps1`.
 - **Respaldo:** `scripts\respaldar.ps1`.
 - **Rendimiento medido** en el equipo local con los datos reales (50 peticiones por ruta):
