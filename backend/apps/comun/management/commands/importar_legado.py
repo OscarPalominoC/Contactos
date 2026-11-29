@@ -421,6 +421,24 @@ def huerfanos() -> dict[str, int]:
     }
 
 
+# Para decidir qué marcas y líneas se usan hacen falta las motos con sus RTM y SOAT recién cargadas.
+TABLAS_DEPURACION = {"marca", "linea", "moto", "revision", "soat1"}
+
+
+def _depurar_catalogo(tablas: list[Tabla], resultados: list[Resultado]) -> None:
+    """Une marcas duplicadas y elimina marcas y líneas sin uso; los conteos van al informe (Normalizaciones)."""
+    from apps.vehiculos.depuracion import depurar_catalogo
+
+    if not {t.legada for t in tablas} >= TABLAS_DEPURACION:
+        return
+    conteo = depurar_catalogo()
+    por_tabla = {r.tabla: r for r in resultados}
+    for motivo, cantidad in conteo.items():
+        destino = por_tabla["linea" if motivo.startswith("líneas") else "marca"]
+        if cantidad:
+            destino.normalizadas[f"depuración: {motivo}"] = cantidad
+
+
 def _cuadra(r: Resultado) -> bool:
     return r.insertadas + r.rechazadas + r.duplicadas + r.omitidas == r.origen
 
@@ -465,6 +483,7 @@ def importar_dump(
                 resultados.append(_importar_cuentas(ruta))
             actual = ""
             sanear_datos_legados(registro)
+            _depurar_catalogo(tablas, resultados)
             faltantes = huerfanos()
             malas = [r.tabla for r in resultados if not _cuadra(r)]
             if malas:

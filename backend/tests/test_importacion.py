@@ -132,8 +132,9 @@ class TestComandoImportar:
         informe = tmp_path / "informe.md"
         for _ in range(2):
             call_command("importar_legado", str(dump), informe=informe)
-        assert Marca.objects.count() == 2
-        assert Linea.objects.count() == 2
+        # Depuración del catálogo: YAMAHA y su línea FZ solo las usa una moto sin RTM, sin SOAT y sin cliente.
+        assert list(Marca.objects.values_list("codigo", flat=True)) == ["HO"]
+        assert list(Linea.objects.values_list("linea", flat=True)) == ["XR 190L"]
         assert Contacto.objects.count() == 2
         assert Moto.objects.count() == 2
         assert Revision.objects.count() == 2
@@ -146,6 +147,8 @@ class TestComandoImportar:
         texto = informe.read_text(encoding="utf-8")
         assert "| contacto | 2 | 2 | 0 | 0 | 0 | Sí |" in texto
         assert "motos sin contacto: 1" in texto
+        assert "- marca: depuración: marcas sin uso eliminadas (1)" in texto
+        assert "- linea: depuración: líneas sin uso eliminadas (1)" in texto
         assert "100" not in texto.split("## Huérfanos")[0].split("|---|")[1].replace("| 100", "")
 
     def test_normalizacion_aplicada(self, dump: Path, tmp_path: Path) -> None:
@@ -307,7 +310,7 @@ class TestImportacionSegura:
         with patch("apps.comun.analisis_dump.analizar_dump") as mock_analizar:
             importar_dump(dump, importar_usuarios=False, analisis=analisis)
         assert not mock_analizar.called
-        assert Marca.objects.count() == 2
+        assert Marca.objects.count() == 1  # YAMAHA no se usa: la depuración del catálogo la elimina
 
     def test_volcado_invalido_no_borra_nada(self, tmp_path: Path) -> None:
         Contacto.objects.create(nip="OLD", nombre="VIEJO")
