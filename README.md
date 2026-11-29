@@ -32,10 +32,12 @@ docker compose up -d --build
 
 Para cambiar de sede basta con editar `.env` y ejecutar `docker compose up -d` (no hace falta reconstruir: el contenedor del frontend escribe `config.js` al arrancar). Un valor desconocido detiene el arranque con un mensaje claro. Las imágenes de cada sede están en `frontend/public/marcas/<empresa>/` y se regeneran con `python scripts/generar_activos_visuales.py <empresa> <logo.jpg>`.
 
-- **Frontend (React SPA):** <http://localhost:5174> (configurable con `CHECK_FRONTEND_PORT`)
-- **Backend API REST:** <http://localhost:8080/api/v1> (configurable con `CHECK_BACKEND_PORT`)
-- **Django Admin:** <http://localhost:8080/gestion-c2447da1/> (o a través del proxy en <http://localhost:5174/gestion-c2447da1/>)
-- **Documentación OpenAPI:** <http://localhost:8080/docs> y `/redoc`
+- **Frontend (React SPA):** <http://localhost:5177/contactos/> (configurable con `CHECK_FRONTEND_PORT`; la raíz `/` redirige allí)
+- **Backend API REST:** <http://localhost:8004/api/v1> (configurable con `CHECK_BACKEND_PORT`)
+- **Django Admin:** <http://localhost:8004/gestion-c2447da1/> (o a través del proxy en <http://localhost:5177/gestion-c2447da1/>)
+- **Documentación OpenAPI:** <http://localhost:8004/docs> y `/redoc`
+
+**Uso local por HTTP:** si `backend/.env` trae `ENVIRONMENT=production`, Django redirige a HTTPS y en el equipo local no se puede ingresar. Para trabajar sin TLS: `docker compose -f docker-compose.yml -f docker-compose.local.yml up -d`. En el VPS se usa solo `docker-compose.yml`: el nginx de afuera envía `X-Forwarded-Proto: https`.
 
 El contenedor backend espera a PostgreSQL, genera automáticamente el par de llaves RSA 2048 para JWT si no existen, aplica las migraciones, recopila estáticos y, si la base de datos está vacía, importa automáticamente `CONTACTOS_recuperado_2026-11-07.sql` e inicializa las 23 cuentas de usuario temporales con Argon2id.
 

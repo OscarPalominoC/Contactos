@@ -12,7 +12,5 @@ case "$EMPRESA" in
     ;;
 esac
 
-for raiz in /usr/share/nginx/html /usr/share/nginx/html/contactos; do
-  printf 'window.__CHECK_CONFIG__ = { empresa: "%s" };\n' "$EMPRESA" > "$raiz/config.js"
-done
+printf 'window.__CHECK_CONFIG__ = { empresa: "%s" };\n' "$EMPRESA" > /usr/share/nginx/html/contactos/config.js
 echo "Sede activa: $EMPRESA"
