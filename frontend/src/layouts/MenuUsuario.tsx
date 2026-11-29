@@ -95,7 +95,7 @@ export function MenuUsuario() {
   return (
     <div
       ref={raiz}
-      className="relative"
+      className="relative min-w-0"
       onKeyDown={(e) => {
         if (e.key === "Escape" && abierto) {
           e.preventDefault();
@@ -112,8 +112,8 @@ export function MenuUsuario() {
         aria-controls={idPanel}
         onClick={() => setAbierto((a) => !a)}
       >
-        <span>{primerNombre(usuario?.nombre)}</span>
-        <ChevronDown aria-hidden="true" size={16} className={`transition-transform ${abierto ? "rotate-180" : ""}`} />
+        <span className="truncate">{primerNombre(usuario?.nombre)}</span>
+        <ChevronDown aria-hidden="true" size={16} className={`shrink-0 transition-transform ${abierto ? "rotate-180" : ""}`} />
       </button>
 
       <div id={idPanel} hidden={!abierto} className="glass-popover menu-usuario absolute right-0 top-full z-50 mt-2 p-2">

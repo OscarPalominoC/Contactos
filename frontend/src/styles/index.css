@@ -418,6 +418,7 @@ h1,
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0; /* objetivo táctil de 44 px aunque la barra sea angosta */
   width: 44px;
   height: 44px;
   border-radius: 9999px;
@@ -438,6 +439,8 @@ h1,
   align-items: center;
   gap: 0.25rem;
   min-height: 44px;
+  min-width: 0; /* a 320 px el nombre se recorta con puntos suspensivos (WCAG 1.4.10) */
+  max-width: 100%;
   padding: 0 0.75rem;
   border-radius: 9999px;
   border: 0;

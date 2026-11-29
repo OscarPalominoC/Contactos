@@ -137,7 +137,7 @@ export function AppLayout() {
             </ul>
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1 xl:ml-0">
+          <div className="ml-auto flex min-w-0 items-center gap-1 xl:ml-0">
             <button
               type="button"
               className="btn-icono"
