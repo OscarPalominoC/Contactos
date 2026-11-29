@@ -56,6 +56,8 @@ def test_une_duplicadas_y_elimina_lo_que_no_se_usa(catalogo: None) -> None:
         "motos con el código de la marca en vez del nombre": 1,
         "marcas duplicadas unidas": 1,
         "líneas pasadas a la marca que queda": 2,
+        "líneas de relleno: motos que quedan sin línea": 0,
+        "líneas pasadas a la marca de sus motos": 0,
         "líneas sin uso eliminadas": 5,
         "marcas sin uso eliminadas": 2,
     }
@@ -70,3 +72,46 @@ def test_una_marca_con_lineas_en_uso_se_conserva(catalogo: None) -> None:
 def test_es_idempotente(catalogo: None) -> None:
     depurar_catalogo()
     assert set(depurar_catalogo().values()) == {0}
+
+
+def _moto_con_rtm(placa: str, marca: str, linea: str) -> Moto:
+    moto = Moto.objects.create(placa=placa, marca=marca, linea=linea, contacto_id="999")
+    Revision.objects.create(certificado=f"R-{placa}", moto=moto)
+    return moto
+
+
+def test_las_lineas_de_relleno_se_quitan_y_sus_motos_quedan_sin_linea(db: Any) -> None:
+    """«SIN LINEA» colgaba de AGRALE (sin motos) y la usaban motos de todas las marcas: equivale a no tener línea."""
+    Marca.objects.create(codigo="AG", nombre="AGRALE")
+    Marca.objects.create(codigo="HD", nombre="HONDA")
+    Linea.objects.create(linea="SIN LINEA", marca_id="AG")
+    Linea.objects.create(linea="LINEA NO IDENTIFICADA", marca_id="AG")
+    _moto_con_rtm("AAA11A", "HONDA", "SIN LINEA")
+    _moto_con_rtm("BBB22B", "HONDA", "LINEA NO IDENTIFICADA")
+
+    conteo = depurar_catalogo()
+
+    assert not Linea.objects.exists()
+    assert set(Moto.objects.values_list("linea", flat=True)) == {""}
+    assert list(Marca.objects.values_list("nombre", flat=True)) == ["HONDA"]
+    assert conteo["líneas de relleno: motos que quedan sin línea"] == 2
+
+
+def test_la_linea_pasa_a_la_marca_de_sus_motos(db: Any) -> None:
+    """GMC600 estaba en GMC, pero solo la usa una moto SUZUKI: pasa a SUZUKI y GMC, sin motos, se elimina."""
+    Marca.objects.create(codigo="GM", nombre="GMC")
+    Marca.objects.create(codigo="SZ", nombre="SUZUKI")
+    Marca.objects.create(codigo="YA", nombre="YAMAHA")
+    Linea.objects.create(linea="GMC600", marca_id="GM")
+    Linea.objects.create(linea="RV 90", marca_id="SZ")
+    _moto_con_rtm("AAA11A", "SUZUKI", "GMC600")
+    _moto_con_rtm("BBB22B", "YAMAHA", "RV 90")
+    _moto_con_rtm("CCC33C", "YAMAHA", "RV 90")
+    _moto_con_rtm("DDD44D", "SUZUKI", "RV 90")  # SUZUKI también la usa: se queda en SUZUKI
+    _moto_con_rtm("EEE55E", "PEUGEO", "XX")  # marca que no está en el catálogo: no se toca
+
+    conteo = depurar_catalogo()
+
+    assert dict(Linea.objects.values_list("linea", "marca_id")) == {"GMC600": "SZ", "RV 90": "SZ"}
+    assert set(Marca.objects.values_list("nombre", flat=True)) == {"SUZUKI", "YAMAHA"}
+    assert conteo["líneas pasadas a la marca de sus motos"] == 1
