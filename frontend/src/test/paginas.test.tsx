@@ -258,6 +258,26 @@ describe("Motos", () => {
     expect(api.post.mock.calls[0]?.[1]).toMatchObject({ placa: "XYZ98E", marca: "HONDA", linea: "CB 125", fecha_venc_soat: null });
   });
 
+  it("ofrece todas las líneas de la marca aunque pasen de una página (más de 100)", async () => {
+    const lineas = Array.from({ length: 151 }, (_, i) => ({ linea: `L${String(i).padStart(3, "0")}`, marca: "HO", marca_nombre: "HONDA" }));
+    api.get.mockImplementation(async (ruta: string, config?: { params?: Record<string, unknown> }) => {
+      if (ruta === "/marcas") return { data: paginado([{ codigo: "HO", nombre: "HONDA" }]) };
+      if (ruta === "/lineas") {
+        const numero = Number(config?.params?.["page[number]"] ?? 1);
+        const pagina = lineas.slice((numero - 1) * 100, numero * 100);
+        return { data: { ...paginado(pagina, 151), meta: { page: { number: numero, size: 100, total: 151, total_pages: 2 } } } };
+      }
+      return { data: paginado([]) };
+    });
+    renderizar(<PaginaMotos />);
+    await userEvent.click(screen.getByRole("button", { name: "Nueva moto" }));
+    const dialogo = screen.getByRole("dialog", { name: "Nueva moto" });
+    await userEvent.selectOptions(within(dialogo).getByLabelText(/Marca/), await within(dialogo).findByRole("option", { name: "HONDA" }));
+    expect(await within(dialogo).findByRole("option", { name: "L150" })).toBeInTheDocument();
+    const opciones = within(within(dialogo).getByLabelText("Línea")).getAllByRole("option");
+    expect(opciones.filter((o) => o.textContent?.startsWith("L"))).toHaveLength(151);
+  });
+
   it("valida la placa y el modelo", async () => {
     responderGet({ "/motos": paginado([]), "/marcas": paginado([]) });
     renderizar(<PaginaMotos />);

@@ -60,29 +60,38 @@ export interface ClienteMoto {
   celular: string;
 }
 
+/** Pide todas las páginas de un catálogo (la API entrega como máximo 100 registros por página). */
+async function todasLasPaginas<T extends z.ZodTypeAny>(
+  ruta: string,
+  schema: T,
+  filtros: Record<string, string | undefined>,
+  orden: string,
+  signal: AbortSignal,
+): Promise<z.infer<T>[]> {
+  const pagina = await obtenerLista(ruta, schema, parametrosLista(1, 100, filtros, orden), signal);
+  const resto = await Promise.all(
+    Array.from({ length: pagina.meta.page.total_pages - 1 }, (_, i) =>
+      obtenerLista(ruta, schema, parametrosLista(i + 2, 100, filtros, orden), signal),
+    ),
+  );
+  return [pagina, ...resto].flatMap((p) => p.data);
+}
+
 /** Marcas y líneas dependientes: las líneas se filtran por la marca elegida. */
 export function useCatalogoMarcas(marcaNombre: string) {
   const marcas = useQuery({
     queryKey: ["marcas", "todas"],
-    queryFn: async ({ signal }) => {
-      const pagina = await obtenerLista("/marcas", marcaSchema, parametrosLista(1, 100, {}, "nombre"), signal);
-      const resto = await Promise.all(
-        Array.from({ length: pagina.meta.page.total_pages - 1 }, (_, i) =>
-          obtenerLista("/marcas", marcaSchema, parametrosLista(i + 2, 100, {}, "nombre"), signal),
-        ),
-      );
-      return [pagina, ...resto].flatMap((p) => p.data);
-    },
+    queryFn: ({ signal }) => todasLasPaginas("/marcas", marcaSchema, {}, "nombre", signal),
     staleTime: 5 * 60 * 1000,
   });
   const codigo = marcas.data?.find((m) => m.nombre === marcaNombre)?.codigo;
   const lineas = useQuery({
     queryKey: ["lineas", "por-marca", codigo],
     enabled: Boolean(codigo),
-    queryFn: ({ signal }) => obtenerLista("/lineas", lineaSchema, parametrosLista(1, 100, { marca: codigo }, "linea"), signal),
+    queryFn: ({ signal }) => todasLasPaginas("/lineas", lineaSchema, { marca: codigo }, "linea", signal),
     staleTime: 5 * 60 * 1000,
   });
-  return { marcas: marcas.data ?? [], lineas: lineas.data?.data ?? [] };
+  return { marcas: marcas.data ?? [], lineas: lineas.data ?? [] };
 }
 
 export function FormularioMotoDialogo({
