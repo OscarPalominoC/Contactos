@@ -185,6 +185,28 @@ describe("Llamadas: cumpleaños por periodo y nombre con enlace a la ficha", () 
     expect(within(tarjeta).getByText("15 de mayo")).toBeInTheDocument();
   });
 
+  it("desde el inicio deja elegir un periodo de otros meses en los dos calendarios", async () => {
+    renderizar(<PaginaLlamadas />, { ruta: "/llamadas?pestana=cumpleanos" });
+    const tarjeta = await screen.findByRole("region", { name: "Cumpleaños del periodo" });
+    const hoy = hoyBogota();
+    const [ano, mes] = [Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7)) - 1];
+    const otro = mes === 11 ? { ano: ano + 1, mes: 1 } : { ano, mes: mes + 1 };
+    const iso = `${otro.ano}-${String(otro.mes + 1).padStart(2, "0")}-15`;
+    await userEvent.click(within(tarjeta).getByRole("button", { name: /^Cumpleaños desde/ }));
+    await userEvent.selectOptions(screen.getByLabelText("Año"), String(otro.ano));
+    await userEvent.selectOptions(screen.getByLabelText("Mes"), String(otro.mes));
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^15 de .* de ${otro.ano}$`) }));
+    await waitFor(() => expect(ultimosParametros("/contactos")).toMatchObject({ "filter[cumple_desde]": iso, "filter[cumple_hasta]": iso }));
+  });
+
+  it("en pendientes de RTM el 'Vence desde' deja ir a meses posteriores al 'Vence hasta'", async () => {
+    renderizar(<PaginaLlamadas />, { ruta: "/llamadas?pestana=rtm" });
+    await screen.findByRole("link", { name: "ABC12D" });
+    await userEvent.click(screen.getByRole("button", { name: /^Vence desde/ }));
+    for (let i = 0; i < 3; i++) await userEvent.click(screen.getByRole("button", { name: "Mes siguiente" }));
+    expect(screen.getByRole("grid").querySelectorAll("button:disabled")).toHaveLength(0);
+  });
+
   it("al limpiar el periodo vuelve a consultar los cumpleaños de hoy", async () => {
     renderizar(<PaginaLlamadas />, { ruta: "/llamadas?pestana=cumpleanos" });
     const tarjeta = await screen.findByRole("region", { name: "Cumpleaños del periodo" });

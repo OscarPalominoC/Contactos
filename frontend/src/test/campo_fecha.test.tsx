@@ -137,14 +137,34 @@ describe("SelectorRangoFechas", () => {
     );
   }
 
-  it("no permite un 'Desde' posterior a 'Hasta' ni viceversa", async () => {
-    renderizar(<Prueba alCambiar={() => {}} />);
+  it("los dos calendarios dejan elegir cualquier día y mes, sin quedar encerrados en el otro extremo", async () => {
+    const alCambiar = vi.fn();
+    renderizar(<Prueba alCambiar={alCambiar} />);
     expect(screen.getByRole("group", { name: "Rango de fechas" })).toBeInTheDocument();
     await abrir(/^Desde/);
-    expect(screen.getByRole("button", { name: "21 de noviembre de 2026" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "21 de noviembre de 2026" })).toBeEnabled();
+    await userEvent.selectOptions(screen.getByLabelText("Mes"), "1");
+    expect(screen.getByLabelText("Mes")).toHaveValue("1");
+    await userEvent.click(screen.getByRole("button", { name: "Mes siguiente" }));
+    expect(screen.getByLabelText("Mes")).toHaveValue("2");
     await userEvent.keyboard("{Escape}");
     await abrir(/^Hasta/);
-    expect(screen.getByRole("button", { name: "9 de noviembre de 2026" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "9 de noviembre de 2026" })).toBeEnabled();
+    await userEvent.selectOptions(screen.getByLabelText("Mes"), "3");
+    expect(screen.getByLabelText("Mes")).toHaveValue("3");
+  });
+
+  it("si 'Desde' queda después de 'Hasta' corre 'Hasta', y al revés", async () => {
+    const alCambiar = vi.fn();
+    renderizar(<Prueba alCambiar={alCambiar} />);
+    await abrir(/^Desde/);
+    await userEvent.selectOptions(screen.getByLabelText("Mes"), "11");
+    await userEvent.click(screen.getByRole("button", { name: "5 de diciembre de 2026" }));
+    expect(alCambiar).toHaveBeenLastCalledWith({ desde: "2026-12-05", hasta: "2026-12-05" });
+    await abrir(/^Hasta/);
+    await userEvent.selectOptions(screen.getByLabelText("Mes"), "9");
+    await userEvent.click(screen.getByRole("button", { name: "3 de octubre de 2026" }));
+    expect(alCambiar).toHaveBeenLastCalledWith({ desde: "2026-10-03", hasta: "2026-10-03" });
   });
 
   it("cambia cada extremo y limpia el filtro", async () => {
