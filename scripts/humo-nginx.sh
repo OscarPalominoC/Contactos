@@ -2,7 +2,7 @@
 # Prueba de humo del nginx del frontend (docker/frontend/nginx.conf) con la imagen real.
 # En lugar del backend levanta un stub que responde con el X-Forwarded-Proto que recibe. Comprueba:
 #   1. que nginx reenvía el esquema que manda el proxy de afuera (https en el VPS) y, sin él, usa el suyo;
-#   2. que la raíz y las rutas fuera de /contactos/ redirigen a /contactos/ con una ruta relativa.
+#   2. que la app se sirve en la raíz (rama local) y las direcciones viejas con /contactos/ llevan al ingreso.
 # Uso: bash scripts/humo-nginx.sh   (scripts/e2e.sh también la corre antes de Playwright)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -30,7 +30,7 @@ docker run -d --name check_humo_frontend --network "$RED" -e EMPRESA=check_motos
 
 pedir() { docker exec check_humo_frontend wget -qO- "$@" 2>/dev/null || true; }
 for _ in $(seq 1 30); do
-  [ -n "$(pedir http://127.0.0.1:5173/contactos/)" ] && break
+  [ -n "$(pedir http://127.0.0.1:5173/)" ] && break
   sleep 1
 done
 
@@ -43,20 +43,21 @@ ubicacion() {  # Location de la primera respuesta, sin seguir la redirección
 }
 
 echo "==> Esquema reenviado al backend"
-for ruta in /contactos/api/v1/auth/csrf /api/v1/auth/csrf; do
+for ruta in /api/v1/auth/csrf; do
   comprobar "$ruta con X-Forwarded-Proto: https" "proto=https" "$(pedir --header 'X-Forwarded-Proto: https' "http://127.0.0.1:5173$ruta")"
   comprobar "$ruta sin proxy de afuera" "proto=http" "$(pedir "http://127.0.0.1:5173$ruta")"
 done
 
-echo "==> Redirección a /contactos/"
-comprobar "/ redirige" "/contactos/" "$(ubicacion http://127.0.0.1:5173/)"
-comprobar "/login redirige" "/contactos/login" "$(ubicacion http://127.0.0.1:5173/login)"
-comprobar "/motos?x=1 conserva la consulta" "/contactos/motos?x=1" "$(ubicacion 'http://127.0.0.1:5173/motos?x=1')"
-comprobar "/contactos/login sirve la app" "" "$(ubicacion http://127.0.0.1:5173/contactos/login)"
-# Tras ingresar, el router deja la dirección en /contactos (sin barra): al recargar debe volver al Tablero.
-comprobar "/contactos sin barra va al Tablero" "/contactos/" "$(ubicacion http://127.0.0.1:5173/contactos)"
-comprobar "/contactos?x=1 conserva la consulta" "/contactos/?x=1" "$(ubicacion 'http://127.0.0.1:5173/contactos?x=1')"
-comprobar "config.js de la sede" 'window.__CHECK_CONFIG__ = { empresa: "check_motos" };' "$(pedir http://127.0.0.1:5173/contactos/config.js)"
+echo "==> La app se sirve en la raíz (rama local)"
+comprobar "/ sirve la app" "" "$(ubicacion http://127.0.0.1:5173/)"
+comprobar "/login sirve la app" "" "$(ubicacion http://127.0.0.1:5173/login)"
+comprobar "/contactos (lista de contactos) sirve la app" "" "$(ubicacion http://127.0.0.1:5173/contactos)"
+comprobar "/contactos/123 (ficha) sirve la app" "" "$(ubicacion http://127.0.0.1:5173/contactos/123)"
+comprobar "index.html en la raíz" "1" "$(pedir http://127.0.0.1:5173/ | grep -c '<div id="root">')"
+# Direcciones guardadas de antes (con /contactos/): la de la raíz y la del ingreso llevan al ingreso.
+comprobar "/contactos/ viejo va a la raíz" "/" "$(ubicacion http://127.0.0.1:5173/contactos/)"
+comprobar "/contactos/login viejo va a /login" "/login" "$(ubicacion http://127.0.0.1:5173/contactos/login)"
+comprobar "config.js de la sede" 'window.__CHECK_CONFIG__ = { empresa: "check_motos" };' "$(pedir http://127.0.0.1:5173/config.js)"
 
 if [ "$FALLAS" -gt 0 ]; then echo "==> $FALLAS comprobaciones fallaron"; exit 1; fi
 echo "==> Humo de nginx en verde"

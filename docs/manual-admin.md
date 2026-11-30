@@ -121,8 +121,8 @@ Desde **Tablero → Cargar respaldo** (solo un administrador, y solo desde el eq
   2. Copiar `backend/.env` (no está en Git) y, si se quiere, `.env` junto a `docker-compose.yml` con `EMPRESA=check_motos` o `EMPRESA=motoestetica`.
   3. Levantar: `docker compose up -d --build`. No hace falta otro archivo: la rama ya fija `ENVIRONMENT=local` (sin redirección a HTTPS ni cookies `Secure`, que dejarían la aplicación en «No se pudo conectar con el servidor» y sin el formulario de ingreso).
   4. Abrir el puerto en el firewall de Windows (PowerShell como administrador, una sola vez): `New-NetFirewallRule -DisplayName "Check Contactos" -Direction Inbound -Protocol TCP -LocalPort 5177 -Action Allow -Profile Private,Domain`.
-  5. Ver la IP del servidor con `ipconfig` (por ejemplo `192.168.1.5`). Los computadores de la red entran por `http://192.168.1.5:5177/contactos/`; conviene fijar esa IP en el router para que no cambie.
-- **Comprobar desde otro computador:** `http://<IP del servidor>:5177/contactos/api/v1/salud` debe responder `{"estado": …}`. Si no carga nada, revisar el firewall; si aparece el fondo con «No se pudo conectar con el servidor», revisar que el backend esté en `ENVIRONMENT=local` (`docker exec check_backend env | findstr ENVIRONMENT`).
+  5. Ver la IP del servidor con `ipconfig` (por ejemplo `192.168.1.5`). Los computadores de la red entran por `http://192.168.1.5:5177/` (en el propio servidor, `http://localhost:5177/`). Las direcciones guardadas de antes con `/contactos/` llevan al Tablero o al ingreso; conviene fijar esa IP en el router para que no cambie.
+- **Comprobar desde otro computador:** `http://<IP del servidor>:5177/api/v1/salud` debe responder `{"estado": …}`. Si no carga nada, revisar el firewall; si aparece el fondo con «No se pudo conectar con el servidor», revisar que el backend esté en `ENVIRONMENT=local` (`docker exec check_backend env | findstr ENVIRONMENT`).
 - **Arranque:** `scripts\iniciar.ps1`.
 - **Respaldo:** `scripts\respaldar.ps1`.
 - **Rendimiento medido** en el equipo local con los datos reales (50 peticiones por ruta):

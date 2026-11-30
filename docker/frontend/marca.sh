@@ -12,5 +12,5 @@ case "$EMPRESA" in
     ;;
 esac
 
-printf 'window.__CHECK_CONFIG__ = { empresa: "%s" };\n' "$EMPRESA" > /usr/share/nginx/html/contactos/config.js
+printf 'window.__CHECK_CONFIG__ = { empresa: "%s" };\n' "$EMPRESA" > /usr/share/nginx/html/config.js
 echo "Sede activa: $EMPRESA"

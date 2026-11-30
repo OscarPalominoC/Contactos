@@ -32,12 +32,12 @@ docker compose up -d --build
 
 Para cambiar de sede basta con editar `.env` y ejecutar `docker compose up -d` (no hace falta reconstruir: el contenedor del frontend escribe `config.js` al arrancar). Un valor desconocido detiene el arranque con un mensaje claro. Las imágenes de cada sede están en `frontend/public/marcas/<empresa>/` y se regeneran con `python scripts/generar_activos_visuales.py <empresa> <logo.jpg>`.
 
-- **Frontend (React SPA):** <http://localhost:5177/contactos/> (configurable con `CHECK_FRONTEND_PORT`; la raíz `/` redirige allí)
+- **Frontend (React SPA):** <http://localhost:5177/> en la rama `local` (configurable con `CHECK_FRONTEND_PORT`); en `main` (VPS) la app vive bajo `/contactos/`
 - **Backend API REST:** <http://localhost:8004/api/v1> (configurable con `CHECK_BACKEND_PORT`)
 - **Django Admin:** <http://localhost:8004/gestion-c2447da1/> (o a través del proxy en <http://localhost:5177/gestion-c2447da1/>)
 - **Documentación OpenAPI:** <http://localhost:8004/docs> y `/redoc`
 
-**Rama `local` (servidor de la empresa en la red interna):** `docker compose up -d` basta. El backend queda en `ENVIRONMENT=local` (HTTP sin certificado, sin redirección a HTTPS ni cookies `Secure`) y el puerto 5177 queda abierto a la red: los demás computadores entran por `http://<IP del servidor>:5177/contactos/`. La base (5435) y el backend (8004) solo escuchan en el propio servidor. En Windows hay que permitir el puerto 5177 en el firewall (ver el manual de administración). El VPS con HTTPS se despliega desde `main`.
+**Rama `local` (servidor de la empresa en la red interna):** `docker compose up -d` basta. El backend queda en `ENVIRONMENT=local` (HTTP sin certificado, sin redirección a HTTPS ni cookies `Secure`) y el puerto 5177 queda abierto a la red: los demás computadores entran por `http://<IP del servidor>:5177/` (la app se sirve en la raíz). La base (5435) y el backend (8004) solo escuchan en el propio servidor. En Windows hay que permitir el puerto 5177 en el firewall (ver el manual de administración). El VPS con HTTPS se despliega desde `main`.
 
 El contenedor backend espera a PostgreSQL, genera automáticamente el par de llaves RSA 2048 para JWT si no existen, aplica las migraciones, recopila estáticos y, si la base de datos está vacía, importa automáticamente `CONTACTOS_recuperado_2026-11-07.sql` e inicializa las 23 cuentas de usuario temporales con Argon2id.
 

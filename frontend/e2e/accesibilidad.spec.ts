@@ -11,7 +11,7 @@ declare const process: { env: Record<string, string | undefined> };
 const NIP = process.env.E2E_NIP ?? "";
 const CLAVE = process.env.E2E_CLAVE ?? "";
 // Prefijo de la app (basename del router) tomado de E2E_URL, p. ej. "/contactos".
-const BASE = new URL(process.env.E2E_URL ?? "http://localhost:5173/contactos/").pathname.replace(/\/$/, "");
+const BASE = new URL(process.env.E2E_URL ?? "http://localhost:5173/").pathname.replace(/\/$/, "");
 const ETIQUETAS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 async function auditar(page: Page, nombre: string) {

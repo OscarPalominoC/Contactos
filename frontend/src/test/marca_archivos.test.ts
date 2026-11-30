@@ -28,10 +28,10 @@ describe("archivos de cada marca", () => {
   });
 
   it("index.html carga config.js antes de la aplicación y usa el favicon de Check Motos por defecto", () => {
-    const config = html.indexOf('src="/contactos/config.js"');
+    const config = html.indexOf('src="/config.js"');
     expect(config).toBeGreaterThan(-1);
     expect(config).toBeLessThan(html.indexOf('type="module"'));
-    expect(html).toContain('href="/contactos/marcas/check_motos/favicon.svg"');
+    expect(html).toContain('href="/marcas/check_motos/favicon.svg"');
   });
 
   it("config.js por defecto es Check Motos (en Docker lo reescribe el contenedor)", () => {

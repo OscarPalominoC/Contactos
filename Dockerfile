@@ -26,7 +26,8 @@ CMD ["npm", "test"]
 # Stage: Frontend servidor Nginx (Target: frontend)
 # -------------------------------------------------------------
 FROM nginx:1.27-alpine AS frontend
-COPY --from=frontend-builder /app/dist /usr/share/nginx/html/contactos
+# Rama «local»: la app se sirve en la raíz (en main, bajo /contactos/).
+COPY --from=frontend-builder /app/dist /usr/share/nginx/html
 COPY docker/frontend/nginx.conf /etc/nginx/conf.d/default.conf
 # La imagen oficial de nginx ejecuta /docker-entrypoint.d/*.sh al arrancar: escribe config.js según EMPRESA.
 COPY docker/frontend/marca.sh /docker-entrypoint.d/40-marca.sh

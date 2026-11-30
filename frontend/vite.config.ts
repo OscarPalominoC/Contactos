@@ -4,7 +4,9 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  base: "/contactos/", // Crucial para que los assets carguen bajo oscarpalomino.dev/contactos/
+  // Rama «local»: la app se sirve en la raíz del servidor de la empresa (http://<servidor>:5177/).
+  // En main (VPS) es "/contactos/", porque allí vive bajo oscarpalomino.dev/contactos/.
+  base: "/",
   plugins: [react(), tailwindcss()],
   server: {
     host: "0.0.0.0", // Permite recibir tráfico desde fuera del contenedor
@@ -18,7 +20,7 @@ export default defineConfig({
       host: 'oscarpalomino.dev',
       clientPort: 443,
       protocol: 'wss',
-      path: 'contactos/@vite/'
+      path: '@vite/'
     }
   },
   build: {
