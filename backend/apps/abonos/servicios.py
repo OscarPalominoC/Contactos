@@ -1,8 +1,16 @@
-"""Consecutivo de recibos sin huecos ni repetidos."""
+"""Consecutivo de recibos sin huecos ni repetidos y uso de los abonos (hacer efectivo una RTM o un SOAT)."""
 
+from typing import Any
+
+from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
+from rest_framework import serializers
 
-from apps.abonos.models import ContadorRecibo
+from apps.abonos.models import Abono, ContadorRecibo, DetalleUsoAbono, UsoAbonos
+from apps.contactos.models import Contacto
+from apps.revisiones.models import Revision, Soat
+from apps.vehiculos.models import Moto
 
 
 def siguiente_consecutivo() -> int:
@@ -16,3 +24,89 @@ def siguiente_consecutivo() -> int:
     contador.ultimo += 1
     contador.save(update_fields=["ultimo"])
     return contador.ultimo
+
+
+def formatear_pesos(valor: int) -> str:
+    return "$ " + f"{valor:,}".replace(",", ".")
+
+
+def hacer_efectivo(
+    *,
+    contacto: Contacto,
+    moto: Moto,
+    tipo: str,
+    modo: str,
+    valor: int | None,
+    por_moto: list[dict[str, Any]],
+    revision: Revision | None,
+    soat: Soat | None,
+    observacion: str,
+    usuario: str,
+) -> UsoAbonos:
+    """Toma el dinero de los abonos activos del cliente, del más antiguo al más nuevo.
+
+    En modo general se toma `valor` de todos sus abonos; en modo por moto, de cada placa lo que se indique.
+    Los abonos se bloquean para que dos usos simultáneos no gasten el mismo saldo. Debe llamarse dentro de `atomic`.
+    """
+    activos = list(
+        Abono.objects.select_for_update()
+        .filter(contacto_id=contacto.nip, estado="activo", saldo__gt=0)
+        .order_by("consecutivo")
+    )
+    if modo == "general":
+        disponible = sum(a.saldo for a in activos)
+        if (valor or 0) > disponible:
+            raise serializers.ValidationError(
+                {"valor": [f"El cliente solo tiene {formatear_pesos(disponible)} disponibles en abonos."]}
+            )
+        pedidos = [(activos, valor or 0)]
+    else:
+        pedidos = []
+        for fila in por_moto:
+            de_la_moto = [a for a in activos if a.placa == fila["placa"]]
+            disponible = sum(a.saldo for a in de_la_moto)
+            if fila["valor"] > disponible:
+                raise serializers.ValidationError(
+                    {"por_moto": [f"La moto {fila['placa']} solo tiene {formatear_pesos(disponible)} disponibles."]}
+                )
+            pedidos.append((de_la_moto, fila["valor"]))
+
+    ahora = timezone.now()
+    uso = UsoAbonos.objects.create(
+        fecha=ahora,
+        contacto=contacto,
+        nombre_cliente=contacto.nombre,
+        tipo=tipo,
+        moto=moto,
+        placa=moto.placa,
+        revision=revision,
+        soat=soat,
+        modo=modo,
+        valor=sum(pendiente for _, pendiente in pedidos),
+        observacion=observacion,
+        usado_por=usuario,
+        sede=settings.EMPRESA,
+        creado_en=ahora,
+        actualizado_en=ahora,
+        creado_por=usuario,
+        actualizado_por=usuario,
+    )
+    detalles: list[DetalleUsoAbono] = []
+    for abonos, pendiente in pedidos:
+        for abono in abonos:
+            if pendiente == 0:
+                break
+            tomado = min(abono.saldo, pendiente)
+            pendiente -= tomado
+            abono.saldo -= tomado
+            abono.actualizado_en = ahora
+            abono.actualizado_por = usuario
+            if abono.saldo == 0:
+                abono.estado = "usado"
+                abono.usado_en = ahora
+                abono.usado_por = usuario
+                abono.observacion_uso = observacion
+            abono.save()
+            detalles.append(DetalleUsoAbono(uso=uso, abono=abono, valor=tomado, saldo_despues=abono.saldo))
+    DetalleUsoAbono.objects.bulk_create(detalles)
+    return uso

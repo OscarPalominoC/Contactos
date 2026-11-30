@@ -6,7 +6,7 @@ from django.conf import settings
 from django.utils import timezone
 from rest_framework import serializers
 
-from apps.abonos.models import Abono
+from apps.abonos.models import MODOS_USO, TIPOS_ABONO, Abono, DetalleUsoAbono, UsoAbonos
 from apps.abonos.servicios import siguiente_consecutivo
 from apps.comun.letras import numero_a_letras
 from apps.comun.serializers import EstrictoMixin, SerializerEstricto
@@ -18,6 +18,30 @@ from apps.vehiculos.serializers import normalizar_placa
 VALOR_MAXIMO = 999_999_999
 
 
+def documento_de(uso: UsoAbonos) -> str:
+    return uso.revision_id or uso.soat_id or ""
+
+
+class UsoDeAbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
+    """Un uso visto desde el abono: cuánto se tomó de este recibo y para qué (tipo, moto y documento)."""
+
+    uso = serializers.IntegerField(source="uso_id", read_only=True)
+    fecha = serializers.DateTimeField(source="uso.fecha", read_only=True)
+    tipo = serializers.CharField(source="uso.tipo", read_only=True)
+    tipo_nombre = serializers.CharField(source="uso.get_tipo_display", read_only=True)
+    placa = serializers.CharField(source="uso.placa", read_only=True)
+    documento = serializers.SerializerMethodField()
+    usado_por = serializers.CharField(source="uso.usado_por", read_only=True)
+
+    class Meta:
+        model = DetalleUsoAbono
+        fields = ["uso", "fecha", "tipo", "tipo_nombre", "placa", "documento", "valor", "saldo_despues", "usado_por"]
+        read_only_fields = fields
+
+    def get_documento(self, detalle: DetalleUsoAbono) -> str:
+        return documento_de(detalle.uso)
+
+
 class AbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
     tipo_nombre = serializers.CharField(source="get_tipo_display", read_only=True)
     estado_nombre = serializers.CharField(source="get_estado_display", read_only=True)
@@ -25,6 +49,8 @@ class AbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
     nip_contacto = serializers.CharField(source="contacto_id", read_only=True)
     revision = serializers.CharField(source="revision_id", read_only=True, allow_null=True)
     soat = serializers.CharField(source="soat_id", read_only=True, allow_null=True)
+    valor_usado = serializers.IntegerField(read_only=True)
+    usos = UsoDeAbonoSerializer(source="detalles_uso", many=True, read_only=True)
 
     class Meta:
         model = Abono
@@ -40,6 +66,9 @@ class AbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
             "tipo_vehiculo",
             "valor",
             "valor_letras",
+            "saldo",
+            "valor_usado",
+            "usos",
             "estado",
             "estado_nombre",
             "sede",
@@ -90,6 +119,7 @@ class AbonoEscrituraSerializer(SerializerEstricto):
             placa=moto.placa,
             tipo_vehiculo=moto.get_tipo_vehiculo_display() if moto.tipo_vehiculo else "",
             valor_letras=numero_a_letras(datos["valor"]),
+            saldo=datos["valor"],
             sede=settings.EMPRESA,
         )
         return abono
@@ -104,29 +134,130 @@ class AnularAbonoSerializer(EstrictoMixin, serializers.Serializer):  # type: ign
         return valor.strip()
 
 
-class UsarAbonoSerializer(EstrictoMixin, serializers.Serializer):  # type: ignore[type-arg]
-    """Uso del abono para pagar la RTM o el SOAT; el documento pagado es opcional pero debe ser de la misma moto."""
+class DetalleUsoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
+    """Un recibo tomado en el uso: cuánto se tomó y cuánto le quedó."""
 
-    revision = serializers.CharField(max_length=45, required=False, allow_blank=True)
-    soat = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    consecutivo = serializers.IntegerField(source="abono_id", read_only=True)
+    placa = serializers.CharField(source="abono.placa", read_only=True)
+    tipo_abono = serializers.CharField(source="abono.tipo", read_only=True)
+
+    class Meta:
+        model = DetalleUsoAbono
+        fields = ["consecutivo", "placa", "tipo_abono", "valor", "saldo_despues"]
+        read_only_fields = fields
+
+
+class UsoAbonosSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
+    tipo_nombre = serializers.CharField(source="get_tipo_display", read_only=True)
+    modo_nombre = serializers.CharField(source="get_modo_display", read_only=True)
+    nip_contacto = serializers.CharField(source="contacto_id", read_only=True)
+    documento = serializers.SerializerMethodField()
+    detalles = DetalleUsoSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = UsoAbonos
+        fields = [
+            "id",
+            "fecha",
+            "nip_contacto",
+            "nombre_cliente",
+            "tipo",
+            "tipo_nombre",
+            "placa",
+            "documento",
+            "modo",
+            "modo_nombre",
+            "valor",
+            "observacion",
+            "usado_por",
+            "sede",
+            "detalles",
+        ]
+        read_only_fields = fields
+
+    def get_documento(self, uso: UsoAbonos) -> str:
+        return documento_de(uso)
+
+
+class ValorPorMotoSerializer(EstrictoMixin, serializers.Serializer):  # type: ignore[type-arg]
+    placa = serializers.CharField(max_length=10)
+    valor = serializers.IntegerField(min_value=1, max_value=VALOR_MAXIMO)
+
+    def validate_placa(self, valor: str) -> str:
+        return normalizar_placa(valor)
+
+
+class HacerEfectivoSerializer(EstrictoMixin, serializers.Serializer):  # type: ignore[type-arg]
+    """Pagar una RTM o un SOAT con los abonos del cliente: un valor general o un valor por cada moto.
+
+    Cualquier abono sirve para cualquier tipo; queda registrado para qué se usó (tipo, moto y documento).
+    """
+
+    contacto = serializers.CharField(max_length=30)
+    tipo = serializers.ChoiceField(choices=TIPOS_ABONO)
+    placa = serializers.CharField(max_length=10)
+    documento = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    modo = serializers.ChoiceField(choices=MODOS_USO)
+    valor = serializers.IntegerField(min_value=1, max_value=VALOR_MAXIMO, required=False)
+    por_moto = ValorPorMotoSerializer(many=True, required=False)
     observacion = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
 
+    def validate_contacto(self, valor: str) -> Contacto:
+        contacto = Contacto.objects.filter(nip=valor.strip()).first()
+        if contacto is None:
+            raise serializers.ValidationError("No existe ese contacto.")
+        return contacto
+
     def validate(self, datos: dict[str, Any]) -> dict[str, Any]:
-        abono: Abono = self.context["abono"]
-        certificado = (datos.pop("revision", "") or "").strip().upper()
-        poliza = (datos.pop("soat", "") or "").strip().upper()
-        if certificado:
-            if abono.tipo != "rtm":
-                raise serializers.ValidationError({"revision": ["Este abono es para SOAT, no para una RTM."]})
-            revision = Revision.objects.filter(certificado=certificado, moto_id=abono.moto_id).first()
-            if revision is None:
-                raise serializers.ValidationError({"revision": ["No hay una RTM con ese certificado para esta moto."]})
-            datos["revision_obj"] = revision
-        if poliza:
-            if abono.tipo != "soat":
-                raise serializers.ValidationError({"soat": ["Este abono es para RTM, no para un SOAT."]})
-            soat = Soat.objects.filter(soat=poliza, moto_id=abono.moto_id).first()
-            if soat is None:
-                raise serializers.ValidationError({"soat": ["No hay un SOAT con esa póliza para esta moto."]})
-            datos["soat_obj"] = soat
+        contacto: Contacto = datos["contacto"]
+        moto = Moto.objects.filter(placa=normalizar_placa(datos["placa"]), contacto_id=contacto.nip).first()
+        if moto is None:
+            raise serializers.ValidationError({"placa": ["Elija una moto de este cliente."]})
+        datos["moto"] = moto
+        del datos["placa"]
+        if datos["modo"] == "general":
+            if "valor" not in datos:
+                raise serializers.ValidationError({"valor": ["Escriba el valor a usar."]})
+            datos["por_moto"] = []
+        else:
+            datos["valor"] = None
+            datos["por_moto"] = self._por_moto(contacto, datos.get("por_moto") or [])
+        self._documento(datos, moto)
+        return datos
+
+    def _por_moto(self, contacto: Contacto, filas: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        placas = [f["placa"] for f in filas]
+        if not filas:
+            raise serializers.ValidationError({"por_moto": ["Escriba el valor a usar de al menos una moto."]})
+        if len(set(placas)) != len(placas):
+            raise serializers.ValidationError({"por_moto": ["Cada moto va una sola vez."]})
+        propias = set(Moto.objects.filter(contacto_id=contacto.nip, placa__in=placas).values_list("placa", flat=True))
+        if ajenas := [p for p in placas if p not in propias]:
+            raise serializers.ValidationError({"por_moto": [f"La moto {ajenas[0]} no es de este cliente."]})
+        return filas
+
+    def _documento(self, datos: dict[str, Any], moto: Moto) -> None:
+        documento = (datos.pop("documento", "") or "").strip().upper()
+        datos["revision"] = datos["soat"] = None
+        if not documento:
+            return
+        if datos["tipo"] == "rtm":
+            datos["revision"] = Revision.objects.filter(certificado=documento, moto_id=moto.placa).first()
+            if datos["revision"] is None:
+                raise serializers.ValidationError({"documento": ["No hay una RTM con ese certificado para esa moto."]})
+        else:
+            datos["soat"] = Soat.objects.filter(soat=documento, moto_id=moto.placa).first()
+            if datos["soat"] is None:
+                raise serializers.ValidationError({"documento": ["No hay un SOAT con esa póliza para esa moto."]})
+
+
+class PeriodoInformeSerializer(serializers.Serializer):  # type: ignore[type-arg]
+    desde = serializers.DateField(help_text="Primer día (AAAA-MM-DD).")
+    hasta = serializers.DateField(help_text="Último día (AAAA-MM-DD).")
+
+    def validate(self, datos: dict[str, Any]) -> dict[str, Any]:
+        if datos["desde"] > datos["hasta"]:
+            raise serializers.ValidationError({"desde": ["La fecha inicial no puede ser posterior a la final."]})
+        if (datos["hasta"] - datos["desde"]).days > 366:
+            raise serializers.ValidationError({"hasta": ["El período no puede pasar de un año."]})
         return datos

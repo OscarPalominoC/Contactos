@@ -28,11 +28,12 @@ zona_horaria: America/Bogota
 | Revisiones RTM | CRUD y anular | Ver, crear y editar | Ver y crear | Ver, crear y editar |
 | SOAT | CRUD y anular | Ver | Ver | Ver, crear y editar |
 | Llamadas | CRUD | Ver | Ver | Ver, crear y editar |
-| Abonos | Ver, crear, usar y anular | Ver | Ver | Ver, crear y usar |
+| Abonos | Ver, crear, hacer efectivo y anular | Ver | Ver | Ver, crear y hacer efectivo |
+| Informe de abonos | Sí | No | No | No |
 | Exportar SARLAFT | Sí | No | No | No |
 | Usuarios y Admin | Sí | No | No | No |
 
-La matriz se carga con la migración `cuentas/0002_roles.py`; los permisos de abonos con `cuentas/0003_permisos_abonos.py` y el de SARLAFT con `cuentas/0004_permiso_exportar_sarlaft.py`. Los abonos no se editan ni se borran (ni en el Admin, donde son solo de consulta). El consecutivo de los recibos empieza en 1 y no deja huecos. El recibo es el mismo para las dos sedes de CHECK LTDA.; cada abono guarda la sede donde se creó (`EMPRESA` del servidor) y el recibo la muestra. Para cambiarla, cree una migración nueva; no edite una migración ya aplicada.
+La matriz se carga con la migración `cuentas/0002_roles.py`; los permisos de abonos con `cuentas/0003_permisos_abonos.py` el de SARLAFT con `cuentas/0004_permiso_exportar_sarlaft.py` y el del informe de abonos con `cuentas/0005_permiso_informe_abonos.py`. Los abonos no se editan ni se borran (ni en el Admin, donde son solo de consulta). El consecutivo de los recibos empieza en 1 y no deja huecos. El recibo es el mismo para las dos sedes de CHECK LTDA.; cada abono guarda la sede donde se creó (`EMPRESA` del servidor) y el recibo la muestra. Los abonos se usan por partes: cada **Hacer efectivo** (`POST /api/v1/abonos/hacer-efectivo`) guarda para qué se usó (RTM o SOAT, moto y documento) y de qué recibos salió el dinero, y baja el **saldo** de cada abono (migración `abonos/0004_saldo_y_usos.py`; los abonos activos de antes quedan con todo su valor como saldo). Un abono con usos no se anula. El informe de abonos (`GET /api/v1/abonos/informe?desde=&hasta=`, máximo un año) queda en la auditoría con la acción `ver_informe`. Para cambiarla, cree una migración nueva; no edite una migración ya aplicada.
 
 ## SARLAFT
 

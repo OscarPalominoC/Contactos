@@ -189,6 +189,22 @@ export const llamadaPlacaSchema = z.object({ id: texto, fecha: textoNulo, placa:
 export type LlamadaPlaca = z.infer<typeof llamadaPlacaSchema>;
 
 export const ESTADOS_ABONO = ["activo", "usado", "anulado"] as const;
+const tipoAbono = z.enum(["rtm", "soat"]);
+
+/** Cuánto se tomó de un recibo en un uso y para qué (tipo, moto y documento pagado). */
+export const usoDeAbonoSchema = z.object({
+  uso: z.number(),
+  fecha: texto,
+  tipo: tipoAbono,
+  tipo_nombre: texto,
+  placa: texto,
+  documento: texto,
+  valor: z.number(),
+  saldo_despues: z.number(),
+  usado_por: texto,
+});
+export type UsoDeAbono = z.infer<typeof usoDeAbonoSchema>;
+
 export const abonoSchema = z.object({
   consecutivo: z.number(),
   fecha: texto,
@@ -201,6 +217,9 @@ export const abonoSchema = z.object({
   tipo_vehiculo: texto,
   valor: z.number(),
   valor_letras: texto,
+  saldo: z.number().default(0),
+  valor_usado: z.number().default(0),
+  usos: z.array(usoDeAbonoSchema).default([]),
   estado: z.enum(ESTADOS_ABONO),
   estado_nombre: texto,
   sede: z.enum(["check_motos", "motoestetica"]),
@@ -216,6 +235,45 @@ export const abonoSchema = z.object({
   ...auditoria,
 });
 export type Abono = z.infer<typeof abonoSchema>;
+
+/** Una vez que el cliente hizo efectivo una RTM o un SOAT con sus abonos. */
+export const usoAbonosSchema = z.object({
+  id: z.number(),
+  fecha: texto,
+  nip_contacto: texto,
+  nombre_cliente: texto,
+  tipo: tipoAbono,
+  tipo_nombre: texto,
+  placa: texto,
+  documento: texto,
+  modo: z.enum(["general", "por_moto"]),
+  modo_nombre: texto,
+  valor: z.number(),
+  observacion: texto,
+  usado_por: texto,
+  sede: texto,
+  detalles: z.array(z.object({ consecutivo: z.number(), placa: texto, tipo_abono: tipoAbono, valor: z.number(), saldo_despues: z.number() })),
+});
+export type UsoAbonos = z.infer<typeof usoAbonosSchema>;
+
+const totalSchema = z.object({ cantidad: z.number(), valor: z.number() });
+const porTipoSchema = z.object({ rtm: totalSchema, soat: totalSchema });
+export const informeAbonosSchema = z.object({
+  empresa: z.object({ nombre: texto, nit: texto, direccion: texto, ciudad: texto, telefonos: texto, celular: texto }),
+  desde: texto,
+  hasta: texto,
+  resumen: z.object({
+    recibidos: totalSchema,
+    recibidos_por_tipo: porTipoSchema,
+    anulados: totalSchema,
+    usados: totalSchema,
+    usados_por_tipo: porTipoSchema,
+    saldo_pendiente: totalSchema,
+  }),
+  abonos: z.array(abonoSchema),
+  usos: z.array(usoAbonosSchema),
+});
+export type InformeAbonos = z.infer<typeof informeAbonosSchema>;
 
 export const reciboAbonoSchema = z.object({
   empresa: z.object({ nombre: texto, nit: texto, direccion: texto, ciudad: texto, telefonos: texto, celular: texto }),
@@ -233,6 +291,7 @@ export const fichaSchema = z.object({
   revisiones: z.array(revisionSchema),
   soats: z.array(soatSchema),
   abonos: z.array(abonoSchema).default([]),
+  usos_abonos: z.array(usoAbonosSchema).default([]),
   llamadas_cumpleanos: z.array(llamadaCumpleanosSchema),
   llamadas_rtm: z.array(llamadaPlacaSchema),
   llamadas_soat: z.array(llamadaPlacaSchema),
