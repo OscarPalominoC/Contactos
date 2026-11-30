@@ -125,8 +125,8 @@ class ContactoViewSet(BaseViewSet):
     )
     @action(detail=True, methods=["get"])
     def ficha(self, request: Request, nip: str | None = None) -> Response:
-        from apps.abonos.models import Abono
-        from apps.abonos.serializers import AbonoSerializer
+        from apps.abonos.models import Abono, UsoAbonos
+        from apps.abonos.serializers import AbonoSerializer, UsoAbonosSerializer
         from apps.llamadas.models import LlamadaCumpleanos, LlamadaRtm, LlamadaSoat
         from apps.llamadas.serializers import LlamadaCumpleanosSerializer, LlamadaRtmSerializer, LlamadaSoatSerializer
         from apps.revisiones.models import Revision, Soat
@@ -170,7 +170,16 @@ class ContactoViewSet(BaseViewSet):
                     LlamadaRtm.objects.filter(moto_id__in=placas).order_by("-fecha")[:LIMITE_FICHA], many=True
                 ).data,
                 "abonos": AbonoSerializer(
-                    Abono.objects.filter(contacto_id=contacto.nip).order_by("-consecutivo")[:LIMITE_FICHA], many=True
+                    Abono.objects.filter(contacto_id=contacto.nip)
+                    .prefetch_related("detalles_uso__uso")
+                    .order_by("-consecutivo")[:LIMITE_FICHA],
+                    many=True,
+                ).data,
+                "usos_abonos": UsoAbonosSerializer(
+                    UsoAbonos.objects.filter(contacto_id=contacto.nip)
+                    .prefetch_related("detalles__abono")
+                    .order_by("-fecha", "-id")[:LIMITE_FICHA],
+                    many=True,
                 ).data,
                 "llamadas_soat": LlamadaSoatSerializer(
                     LlamadaSoat.objects.filter(moto_id__in=placas).order_by("-fecha")[:LIMITE_FICHA], many=True

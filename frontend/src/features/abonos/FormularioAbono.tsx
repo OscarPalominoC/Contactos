@@ -17,7 +17,7 @@ export const TIPOS_ABONO = [
 ];
 
 /** Acepta «150000», «150.000» o «$ 150.000». */
-function limpiarValor(texto: string): string {
+export function limpiarValor(texto: string): string {
   return texto.replace(/[$.\s]/g, "");
 }
 

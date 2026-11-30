@@ -10,7 +10,6 @@ from apps.abonos.models import Abono
 from apps.abonos.servicios import siguiente_consecutivo
 from apps.comun.models import RegistroAuditoria
 from apps.contactos.models import Contacto
-from apps.revisiones.models import Revision, Soat
 from apps.vehiculos.models import Moto
 from tests.conftest import ClienteApi, crear_usuario
 
@@ -133,59 +132,6 @@ class TestAnular:
     def test_usuario_operativo_no_anula(self, api_usuario: ClienteApi, moto_completa: Moto) -> None:
         abono(api_usuario, moto_completa.placa)
         assert api_usuario.post("/api/v1/abonos/1/anular", {"motivo": "Error"}).status_code == 403
-
-
-class TestUsar:
-    def test_marca_uso_con_observacion(self, api_usuario: ClienteApi, moto_completa: Moto) -> None:
-        abono(api_usuario, moto_completa.placa)
-        respuesta = api_usuario.post("/api/v1/abonos/1/usar", {"observacion": "Pagó la RTM"})
-        assert respuesta.status_code == 200, respuesta.json()
-        cuerpo = respuesta.json()
-        assert cuerpo["estado"] == "usado"
-        assert cuerpo["usado_en"]
-        assert cuerpo["usado_por"] == "USUARIO DE PRUEBA 900002"
-        assert cuerpo["observacion_uso"] == "Pagó la RTM"
-        assert RegistroAuditoria.objects.filter(accion="usar", modelo="abonos.Abono").exists()
-
-    def test_enlaza_la_revision_de_la_misma_moto(self, api_usuario: ClienteApi, moto_completa: Moto) -> None:
-        Revision.objects.create(certificado="RTM-9", moto=moto_completa)
-        abono(api_usuario, moto_completa.placa)
-        respuesta = api_usuario.post("/api/v1/abonos/1/usar", {"revision": "rtm-9"})
-        assert respuesta.status_code == 200, respuesta.json()
-        assert respuesta.json()["revision"] == "RTM-9"
-
-    def test_enlaza_el_soat_de_la_misma_moto(self, api_usuario: ClienteApi, moto_completa: Moto) -> None:
-        Soat.objects.create(soat="77-SURA", moto=moto_completa)
-        abono(api_usuario, moto_completa.placa, tipo="soat")
-        respuesta = api_usuario.post("/api/v1/abonos/1/usar", {"soat": "77-SURA"})
-        assert respuesta.status_code == 200, respuesta.json()
-        assert respuesta.json()["soat"] == "77-SURA"
-
-    def test_documento_de_otra_moto_o_tipo(
-        self, api_usuario: ClienteApi, moto_completa: Moto, revision: Revision
-    ) -> None:
-        Soat.objects.create(soat="77-SURA", moto=moto_completa)
-        abono(api_usuario, moto_completa.placa)
-        otra = api_usuario.post("/api/v1/abonos/1/usar", {"revision": revision.certificado})
-        assert otra.status_code == 422
-        assert "revision" in otra.json()["errors"]
-        tipo = api_usuario.post("/api/v1/abonos/1/usar", {"soat": "77-SURA"})
-        assert tipo.status_code == 422
-        assert "soat" in tipo.json()["errors"]
-
-    def test_no_se_usa_anulado_ni_dos_veces(self, api_admin: ClienteApi, moto_completa: Moto) -> None:
-        abono(api_admin, moto_completa.placa)
-        abono(api_admin, moto_completa.placa)
-        api_admin.post("/api/v1/abonos/1/anular", {"motivo": "Error"})
-        assert api_admin.post("/api/v1/abonos/1/usar", {}).status_code == 409
-        assert api_admin.post("/api/v1/abonos/2/usar", {}).status_code == 200
-        assert api_admin.post("/api/v1/abonos/2/usar", {}).status_code == 409
-        assert api_admin.post("/api/v1/abonos/2/anular", {"motivo": "Error"}).status_code == 409
-
-    def test_tecnico_no_usa(self, api_admin: ClienteApi, moto_completa: Moto, tecnico: Any) -> None:
-        abono(api_admin, moto_completa.placa)
-        api_admin.force_authenticate(tecnico)
-        assert api_admin.post("/api/v1/abonos/1/usar", {}).status_code == 403
 
 
 class TestReciboYConsultas:

@@ -100,8 +100,8 @@ def test_metodo_no_permitido_es_405(api_admin: ClienteApi, contacto: Contacto) -
     assert respuesta["Content-Type"] == "application/problem+json"
 
 
-# Excepciones acotadas a RN-12 (decisión de la empresa, 2026-11-28): solo administrador y con auditoría.
-RUTAS_EXPORTACION_PERMITIDAS = ("api/v1/^contactos/sarlaft/exportar$",)
+# Excepciones acotadas a RN-12 (decisión de la empresa, 2026-11-28 y 2026-11-30): solo administrador y con auditoría.
+RUTAS_EXPORTACION_PERMITIDAS = ("api/v1/^contactos/sarlaft/exportar$", "api/v1/^abonos/informe$")
 
 
 def test_sin_rutas_de_exportacion() -> None:

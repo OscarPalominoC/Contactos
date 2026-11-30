@@ -74,6 +74,7 @@ export const YO_ADMIN = {
     "abonos.add_abono",
     "abonos.usar_abono",
     "abonos.anular_abono",
+    "abonos.ver_informe_abonos",
   ],
 };
 

@@ -14,7 +14,7 @@ Cargarlas según la tarea:
 | `accesibilidad-web-colombia-wcag` | Al crear o auditar pantallas: WCAG 2.1 AA y lista de chequeo de MinTIC. |
 | `multi-agent-orchestrator` | Solo en tareas grandes de varias partes (por ejemplo, una funcionalidad de backend y frontend completa); no en cambios puntuales. |
 
-**Este archivo manda sobre las skills.** En particular, la prohibición de exportar de `backend-python-engineer` (su regla R6) tiene aquí dos excepciones aprobadas (ver RN-12).
+**Este archivo manda sobre las skills.** En particular, la prohibición de exportar de `backend-python-engineer` (su regla R6) tiene aquí tres excepciones aprobadas (ver RN-12).
 
 ## Cómo se trabaja
 
@@ -40,12 +40,13 @@ Cargarlas según la tarea:
 
 ## Reglas del negocio que no se rompen
 
-- **RN-12, sin exportación:** no hay rutas de exportación, descarga ni impresión de listados. Solo hay **dos excepciones**, aprobadas el 2026-11-28 y ambas auditadas:
+- **RN-12, sin exportación:** no hay rutas de exportación, descarga ni impresión de listados. Solo hay **tres excepciones**, todas auditadas (las dos primeras aprobadas el 2026-11-28; la tercera, el 2026-11-30):
   - `GET /api/v1/contactos/sarlaft/exportar` (solo administrador, permiso `contactos.exportar_sarlaft`);
-  - el recibo de abono imprimible (`/abonos/:consecutivo/recibo`).
+  - el recibo de abono imprimible (`/abonos/:consecutivo/recibo`);
+  - el informe de abonos imprimible (`GET /api/v1/abonos/informe`, pantalla `/abonos/informe`; solo administrador, permiso `abonos.ver_informe_abonos`).
 
   `tests/test_contrato_api.py::RUTAS_EXPORTACION_PERMITIDAS` es la lista; agregar otra exige aprobación de la empresa.
-- **Nada se borra:** contactos se inhabilitan; RTM y SOAT se anulan; los abonos se usan o se anulan con motivo (no se editan ni se borran). El consecutivo de recibos empieza en 1, sin huecos (`apps/abonos/servicios.py`).
+- **Nada se borra:** contactos se inhabilitan; RTM y SOAT se anulan; los abonos se usan (por partes, con saldo, desde «Hacer efectivo») o se anulan con motivo si no tienen usos (no se editan ni se borran). El consecutivo de recibos empieza en 1, sin huecos (`apps/abonos/servicios.py`).
 - **SARLAFT:**
   - El contacto usa el formato de la planilla (`apps/contactos/sarlaft.py`, listas en `sarlaft_listas.py`, generadas desde la hoja `_Listas`). Los campos con asterisco son obligatorios al crear y al editar; cambiar solo `contactar_*` no lo exige.
   - Al registrar una RTM, el SARLAFT se toma a quien trae la moto: el `presentante` si es otra persona (queda como contacto, con las llamadas apagadas) o, si no, el propietario.

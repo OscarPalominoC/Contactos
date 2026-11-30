@@ -36,7 +36,13 @@ zona_horaria: America/Bogota
 - **Agregar RTM** y **Agregar SOAT:** si el cliente tiene varias motos, se elige en el desplegable **Moto**. Desde la página de una moto (**Motos → placa**) los mismos botones dejan la placa fija.
 - **¿Quien trae la moto es otra persona?** Al registrar una RTM se ven los datos del propietario. Si la moto la trae otra persona (por ejemplo, un favor), marque la casilla **¿Quien trae la moto es una persona diferente al propietario?** y diligencie sus datos SARLAFT. Al escribir su documento, si ya está registrada sus datos se llenan solos; si no, queda registrada como contacto (sin llamadas de cumpleaños, SOAT ni RTM hasta que se activen).
 - **Crear abono:** elija el tipo (Revisión técnico-mecánica o SOAT), la moto y el valor. La fecha, el número de recibo y el valor en letras se llenan solos. Al guardar se abre el **recibo**, con los datos de CHECK LTDA. y la sede donde se creó (Check Motos o Motoestética), con el botón **Imprimir** (solo se imprime el recibo).
-- **Historial de abonos:** en la tarjeta **Abonos**, agrupado por placa. Cuando el cliente paga la revisión o el seguro con su abono, use **Usar** (puede indicar la RTM o el SOAT pagado). Los abonos no se borran: el administrador los **anula** con un motivo y el recibo queda con el sello ANULADO. **No se hace devolución de dinero.**
+- **Historial de abonos:** en la tarjeta **Abonos**, agrupado por placa, con el **saldo disponible del cliente** y el de cada moto. Cada abono muestra su valor, lo **usado**, el **saldo** y **para qué se usó** (por ejemplo, «SOAT de ABC12D (póliza): $30.000»).
+- **Hacer efectivo:** cuando el cliente paga una revisión o un seguro con sus abonos, pulse **Hacer efectivo** y elija **Usado para** (RTM o SOAT), la **moto que paga** y, si quiere, el **documento pagado**. Luego indique de dónde sale el dinero:
+  - **Valor general:** un solo valor que se toma de todos los abonos del cliente, del recibo más antiguo al más nuevo, sin importar la moto ni el tipo.
+  - **Valor por moto:** un valor para cada moto, que se toma solo de los abonos de esa moto. Se ve lo disponible de cada una y el total a usar.
+  Un abono de RTM sirve para pagar un SOAT y al revés. Si se usa en parte, el abono queda **Activo** con el saldo que le queda; cuando el saldo llega a cero pasa a **Usado**.
+- Los abonos no se borran: el administrador **anula** con un motivo un abono que aún no se ha usado, y el recibo queda con el sello ANULADO. Un abono usado, aunque sea en parte, ya no se anula. **No se hace devolución de dinero.**
+- **Informe de abonos** (menú **Informe de abonos**, solo administrador): elija el período (por defecto, el mes en curso) y pulse **Imprimir**. Muestra el resumen (recibidos, anulados y usados del período, por RTM y SOAT, y el saldo pendiente de hoy), el detalle de los abonos recibidos y de los usos con los recibos de donde salió el dinero. Cada consulta queda en la auditoría.
 
 ## SARLAFT
 
@@ -47,7 +53,7 @@ zona_horaria: America/Bogota
 ## Calendario y fechas
 
 - Las fechas se eligen en un calendario: clic en el campo o **Enter**. Flechas mueven el día, **Inicio/Fin** la semana, **RePág/AvPág** el mes; los selectores de mes y año saltan directo. **Escape** cierra. Solo se pueden elegir días que existen.
-- En **Desde / Hasta**, el calendario no deja elegir un «Desde» posterior al «Hasta». **Limpiar fechas** quita el filtro.
+- En **Desde / Hasta** (y **Vence desde / hasta**, **Cumpleaños desde / hasta**), los dos calendarios dejan elegir cualquier día, mes y año (con las flechas o los desplegables de mes y año). Si el «Desde» queda después del «Hasta», el «Hasta» se corre a esa misma fecha, y al revés. **Limpiar fechas** quita el filtro.
 - Fechas heredadas del sistema anterior que no se pudieron reparar (por ejemplo, año 3196) se muestran como **—**. Un cumpleaños imposible (como el 31 de febrero) se muestra como **— (Fecha inválida)**.
 
 ## Preferencias de contacto
@@ -72,4 +78,4 @@ Si algo falla, el aviso rojo muestra un **código de soporte**. Cópielo y enví
 
 ## Lo que el sistema no hace
 
-No exporta, descarga ni imprime listados. Es una decisión deliberada para proteger los datos de los clientes. Las únicas excepciones son el recibo de abono y la planilla SARLAFT (solo administrador), y las dos quedan registradas.
+No exporta, descarga ni imprime listados. Es una decisión deliberada para proteger los datos de los clientes. Las únicas excepciones son el recibo de abono, la planilla SARLAFT y el informe de abonos (estas dos, solo administrador), y las tres quedan registradas.

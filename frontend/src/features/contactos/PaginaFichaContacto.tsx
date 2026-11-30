@@ -192,7 +192,7 @@ export function PaginaFichaContacto() {
             ])}
           />
         </Tarjeta>
-        {puede("abonos.view_abono") && <TarjetaAbonos abonos={ficha.abonos} revisiones={ficha.revisiones} soats={ficha.soats} />}
+        {puede("abonos.view_abono") && <TarjetaAbonos nip={contacto.nip} motos={ficha.motos} abonos={ficha.abonos} revisiones={ficha.revisiones} soats={ficha.soats} />}
         <Tarjeta titulo="Llamadas">
           <div className="flex flex-col gap-6">
             <section aria-label="Llamadas de cumpleaños">
