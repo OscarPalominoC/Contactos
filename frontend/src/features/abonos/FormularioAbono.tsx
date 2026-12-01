@@ -1,65 +1,70 @@
-import { useEffect } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { z } from "zod";
 
+import { Boton } from "../../components/ui/Boton";
 import { CampoSeleccion, CampoTexto } from "../../components/ui/Campos";
 import { Detalles } from "../../components/ui/Pagina";
-import { abonoSchema, type Contacto, type Moto } from "../../services/esquemas";
+import { abonoSchema, type Abono, type Moto } from "../../services/esquemas";
 import { useGuardar } from "../../utils/consultas";
-import { formatearDocumento, formatearFecha, hoyBogota } from "../../utils/formatters";
+import { formatearDocumento, formatearFecha, formatearPesos, hoyBogota } from "../../utils/formatters";
 import { MAXIMO_LETRAS, numeroALetras } from "../../utils/letras";
-import { DialogoFormulario, useFormulario } from "../formulario";
+import { DialogoFormulario } from "../formulario";
 import { CampoPlacaMoto } from "../motos/CampoPlacaMoto";
 
 export const TIPOS_ABONO = [
   { valor: "rtm", texto: "Revisión técnico-mecánica" },
   { valor: "soat", texto: "SOAT" },
 ];
+const MAXIMO_LINEAS = 10;
+const ERROR_VALOR = "Escriba un valor mayor que cero, sin puntos.";
 
 /** Acepta «150000», «150.000» o «$ 150.000». */
 export function limpiarValor(texto: string): string {
   return texto.replace(/[$.\s]/g, "");
 }
 
-const formularioAbonoSchema = z.object({
-  tipo: z.enum(["rtm", "soat"]),
-  placa: z.string().min(1, "Elija la moto."),
-  valor: z
-    .string()
-    .transform(limpiarValor)
-    .refine((v) => /^\d+$/.test(v) && Number(v) > 0 && Number(v) <= MAXIMO_LETRAS, "Escriba un valor mayor que cero, sin puntos.")
-    .transform(Number),
-});
-type Valores = z.input<typeof formularioAbonoSchema>;
+type Linea = { tipo: string; placa: string; valor: string };
+type ErroresLinea = Partial<Record<keyof Linea, string>>;
 
-function letrasDe(valor: string): string {
-  const limpio = limpiarValor(valor);
-  return /^\d+$/.test(limpio) && Number(limpio) <= MAXIMO_LETRAS ? numeroALetras(Number(limpio)) : "—";
+function valorDe(texto: string): number | null {
+  const limpio = limpiarValor(texto);
+  return /^\d+$/.test(limpio) && Number(limpio) > 0 && Number(limpio) <= MAXIMO_LETRAS ? Number(limpio) : null;
 }
 
-/** Abono desde la ficha: se elige tipo, moto y valor; fecha, consecutivo, letras y cliente se llenan solos. */
+function lineasIniciales(abono: Abono | null | undefined, motos: readonly Moto[]): Linea[] {
+  if (abono?.lineas.length) return abono.lineas.map((l) => ({ tipo: l.tipo, placa: l.placa, valor: String(l.valor) }));
+  if (abono) return [{ tipo: abono.tipo, placa: abono.placa, valor: String(abono.valor) }];
+  return [{ tipo: "rtm", placa: motos[0]?.placa ?? "", valor: "" }];
+}
+
+/**
+ * Crear un abono desde la ficha (un recibo con una o varias líneas: tipo, moto y valor) o, con `abono`,
+ * corregir las líneas de uno sin usar (solo administrador). Fecha, consecutivo, letras y cliente se llenan solos.
+ */
 export function FormularioAbono({
   abierto,
-  contacto,
+  cliente,
   motos,
+  abono,
   alCerrar,
 }: {
   abierto: boolean;
-  contacto: Contacto;
+  cliente: { nip: string; nombre: string };
   motos: readonly Moto[];
+  abono?: Abono | null;
   alCerrar: () => void;
 }) {
   const navegar = useNavigate();
-  const { valores, setValores, errores, cambiar, validar, erroresServidor } = useFormulario<Valores>({
-    tipo: "rtm",
-    placa: motos[0]?.placa ?? "",
-    valor: "",
-  });
+  const edicion = Boolean(abono);
+  const [lineas, setLineas] = useState<Linea[]>(() => lineasIniciales(abono, motos));
+  const [errores, setErrores] = useState<ErroresLinea[]>([]);
   const guardar = useGuardar("abonos", abonoSchema, {
+    id: abono ? String(abono.consecutivo) : undefined,
     invalidar: ["ficha"],
-    alExito: (abono) => {
+    alExito: (guardado) => {
       alCerrar();
-      navegar(`/abonos/${abono.consecutivo}/recibo`);
+      if (!edicion) navegar(`/abonos/${guardado.consecutivo}/recibo`);
     },
   });
   const { reset } = guardar;
@@ -67,44 +72,91 @@ export function FormularioAbono({
   useEffect(() => {
     if (!abierto) return;
     reset();
-    setValores({ tipo: "rtm", placa: motos[0]?.placa ?? "", valor: "" });
-  }, [abierto, motos, setValores, reset]);
+    setErrores([]);
+    setLineas(lineasIniciales(abono, motos));
+  }, [abierto, abono, motos, reset]);
 
-  const enviar = () => {
-    const datos = validar(formularioAbonoSchema);
-    if (datos) guardar.mutate({ tipo: datos.tipo, placa: datos.placa, valor: datos.valor }, { onError: erroresServidor });
+  const cambiar = (indice: number, campo: keyof Linea, valor: string) =>
+    setLineas((actuales) => actuales.map((l, i) => (i === indice ? { ...l, [campo]: valor } : l)));
+  const agregar = () => setLineas((actuales) => [...actuales, { tipo: "rtm", placa: motos[0]?.placa ?? "", valor: "" }]);
+  const quitar = (indice: number) => {
+    setLineas((actuales) => actuales.filter((_, i) => i !== indice));
+    setErrores((actuales) => actuales.filter((_, i) => i !== indice));
   };
 
+  const valores = lineas.map((l) => valorDe(l.valor));
+  const total = valores.every((v) => v !== null) ? valores.reduce<number>((a, v) => a + (v ?? 0), 0) : null;
+
+  const enviar = () => {
+    const nuevos = lineas.map((l, i): ErroresLinea => ({
+      ...(l.placa ? {} : { placa: "Elija la moto." }),
+      ...(valores[i] === null ? { valor: ERROR_VALOR } : {}),
+    }));
+    setErrores(nuevos);
+    if (nuevos.some((e) => Object.keys(e).length > 0)) return;
+    const datos = lineas.map((l, i) => ({ tipo: l.tipo, placa: l.placa.trim().toUpperCase(), valor: valores[i] as number }));
+    const cuerpo = !edicion && datos.length === 1 ? { ...datos[0] } : { lineas: datos };
+    guardar.mutate(cuerpo);
+  };
+
+  const varias = lineas.length > 1;
   return (
     <DialogoFormulario
       abierto={abierto}
-      titulo="Crear abono"
+      titulo={edicion ? `Editar abono ${abono?.consecutivo ?? ""}` : "Crear abono"}
       alCerrar={alCerrar}
       alEnviar={enviar}
       enviando={guardar.isPending}
       error={guardar.error}
     >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <CampoSeleccion etiqueta="Tipo de abono" value={valores.tipo} onChange={cambiar("tipo")} error={errores.tipo} opciones={TIPOS_ABONO} obligatorio />
-        <CampoPlacaMoto valor={valores.placa} alCambiar={(p) => setValores((v) => ({ ...v, placa: p }))} error={errores.placa} motos={motos} />
-        <CampoTexto
-          etiqueta="Valor (pesos)"
-          inputMode="numeric"
-          value={valores.valor}
-          onChange={cambiar("valor")}
-          error={errores.valor}
-          ayuda="Por ejemplo 150000."
-          obligatorio
-        />
-        <fieldset className="glass-subtle col-span-full rounded-xl p-3">
+      <div className="flex flex-col gap-4">
+        {edicion && <p className="text-sm">El recibo conserva su número y su fecha. El cambio queda en la auditoría.</p>}
+        {lineas.map((linea, i) => (
+          <fieldset key={i} className="glass-subtle grid grid-cols-1 gap-4 rounded-xl p-3 sm:grid-cols-2" aria-label={`Línea ${i + 1}`}>
+            {varias && <legend className="px-1 text-sm font-semibold">Línea {i + 1}</legend>}
+            <CampoSeleccion
+              etiqueta="Tipo de abono"
+              value={linea.tipo}
+              onChange={(e) => cambiar(i, "tipo", e.target.value)}
+              opciones={TIPOS_ABONO}
+              obligatorio
+            />
+            <CampoPlacaMoto valor={linea.placa} alCambiar={(p) => cambiar(i, "placa", p)} error={errores[i]?.placa} motos={motos} />
+            <CampoTexto
+              etiqueta="Valor (pesos)"
+              inputMode="numeric"
+              value={linea.valor}
+              onChange={(e) => cambiar(i, "valor", e.target.value)}
+              error={errores[i]?.valor}
+              ayuda="Por ejemplo 150000."
+              obligatorio
+            />
+            {varias && (
+              <div className="flex items-end">
+                <Boton variante="texto" onClick={() => quitar(i)} aria-label={`Quitar línea ${i + 1}`} icono={<Trash2 aria-hidden="true" size={18} />}>
+                  Quitar
+                </Boton>
+              </div>
+            )}
+          </fieldset>
+        ))}
+        {lineas.length < MAXIMO_LINEAS && (
+          <div>
+            <Boton variante="secundario" onClick={agregar} icono={<Plus aria-hidden="true" size={18} />}>
+              Agregar línea
+            </Boton>
+          </div>
+        )}
+        <fieldset className="glass-subtle rounded-xl p-3">
           <legend className="px-1 text-sm font-semibold">Datos automáticos</legend>
           <Detalles
             items={[
-              { termino: "Fecha", valor: formatearFecha(hoyBogota()) },
-              { termino: "Recibo No.", valor: "Se asigna al guardar" },
-              { termino: "Cliente", valor: contacto.nombre },
-              { termino: "Cédula", valor: formatearDocumento(contacto.nip) },
-              { termino: "Valor en letras", valor: letrasDe(valores.valor) },
+              { termino: "Fecha", valor: abono ? formatearFecha(abono.fecha.slice(0, 10)) : formatearFecha(hoyBogota()) },
+              { termino: "Recibo No.", valor: abono ? String(abono.consecutivo) : "Se asigna al guardar" },
+              { termino: "Cliente", valor: cliente.nombre },
+              { termino: "Cédula", valor: formatearDocumento(cliente.nip) },
+              { termino: "Total", valor: total === null ? "—" : formatearPesos(total) },
+              { termino: "Valor en letras", valor: total === null || total > MAXIMO_LETRAS ? "—" : numeroALetras(total) },
             ]}
           />
         </fieldset>

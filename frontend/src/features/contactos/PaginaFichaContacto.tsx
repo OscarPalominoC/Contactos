@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Bike, ClipboardCheck, Loader2, Pencil, PiggyBank, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Bike, ClipboardCheck, Loader2, Pencil, PiggyBank, ShieldCheck, Unlink } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -11,16 +11,19 @@ import { EstadoVacio } from "../../components/ui/EstadoVacio";
 import { InsigniaContacto, InsigniaDocumento, InsigniaLlamada } from "../../components/ui/Insignias";
 import { Detalles, EncabezadoPagina, Tarjeta } from "../../components/ui/Pagina";
 import type { ApiError } from "../../services/apiClient";
-import { fichaSchema } from "../../services/esquemas";
+import { fichaSchema, type Moto } from "../../services/esquemas";
 import { obtener } from "../../services/recursos";
 import { cumpleanos, formatearDocumento, formatearFecha, formatearFechaHora, formatearTelefono } from "../../utils/formatters";
 import { useTitulo } from "../../utils/hooks";
 import { FormularioAbono } from "../abonos/FormularioAbono";
 import { TarjetaAbonos } from "../abonos/TarjetaAbonos";
+import { DialogoDesasociar } from "../motos/DialogoDesasociar";
 import { FormularioMotoDialogo } from "../motos/FormularioMoto";
+import { useAccionesDocumentos } from "../revisiones/AccionesDocumentos";
 import { FormularioRevision } from "../revisiones/FormularioRevision";
 import { FormularioSoat } from "../soat/FormularioSoat";
 import { FormularioContactoDialogo } from "./FormularioContacto";
+import { PreferenciasFicha } from "./PreferenciasFicha";
 import { nombresFaltantes } from "./sarlaft";
 
 function TablaSimple({ titulo, encabezados, filas }: { titulo: string; encabezados: string[]; filas: ReactNode[][] }) {
@@ -60,7 +63,10 @@ export function PaginaFichaContacto() {
   const [nuevaRtm, setNuevaRtm] = useState(false);
   const [nuevoSoat, setNuevoSoat] = useState(false);
   const [nuevoAbono, setNuevoAbono] = useState(false);
+  const [editandoMoto, setEditandoMoto] = useState<Moto | undefined>();
+  const [desasociando, setDesasociando] = useState<{ placa: string; propietario: string } | null>(null);
   const [avisoCerrado, setAvisoCerrado] = useState(false);
+  const { accionesRtm, accionesSoat, dialogos } = useAccionesDocumentos();
   const consulta = useQuery({
     queryKey: ["ficha", nip],
     queryFn: ({ signal }) => obtener(`/contactos/${encodeURIComponent(nip)}/ficha`, fichaSchema, signal),
@@ -151,11 +157,12 @@ export function PaginaFichaContacto() {
               { termino: "Registrado por", valor: contacto.usuario || "—" },
             ]}
           />
+          <PreferenciasFicha contacto={contacto} />
         </Tarjeta>
         <Tarjeta titulo={`Motos (${ficha.motos.length})`}>
           <TablaSimple
             titulo="Motos"
-            encabezados={["Placa", "Marca", "Línea", "Modelo"]}
+            encabezados={["Placa", "Marca", "Línea", "Modelo", "Acciones"]}
             filas={ficha.motos.map((m) => [
               <Link key="p" to={`/motos/${m.placa}`} className="enlace">
                 {m.placa}
@@ -163,32 +170,51 @@ export function PaginaFichaContacto() {
               m.marca,
               m.linea || "—",
               m.modelo || "—",
+              puede("vehiculos.change_moto") ? (
+                <div key="a" className="flex flex-wrap gap-1">
+                  <Boton variante="texto" onClick={() => setEditandoMoto(m)} aria-label={`Editar moto ${m.placa}`} icono={<Pencil aria-hidden="true" size={18} />}>
+                    Editar
+                  </Boton>
+                  <Boton
+                    variante="texto"
+                    onClick={() => setDesasociando({ placa: m.placa, propietario: contacto.nombre })}
+                    aria-label={`Desasociar moto ${m.placa}`}
+                    icono={<Unlink aria-hidden="true" size={18} />}
+                  >
+                    Desasociar
+                  </Boton>
+                </div>
+              ) : (
+                "—"
+              ),
             ])}
           />
         </Tarjeta>
         <Tarjeta titulo="Revisiones técnico-mecánicas">
           <TablaSimple
             titulo="Revisiones"
-            encabezados={["Certificado", "Placa", "Fecha", "Vence", "Estado"]}
+            encabezados={["Certificado", "Placa", "Fecha", "Vence", "Estado", "Acciones"]}
             filas={ficha.revisiones.map((r) => [
               r.certificado,
               r.placa,
               formatearFecha(r.fecha_certificado),
               formatearFecha(r.fecha_venc_certificado),
               <InsigniaDocumento key="e" estado={r.estado_actual} />,
+              accionesRtm(r),
             ])}
           />
         </Tarjeta>
         <Tarjeta titulo="SOAT">
           <TablaSimple
             titulo="Pólizas SOAT"
-            encabezados={["Póliza", "Placa", "Fecha", "Vence", "Estado"]}
+            encabezados={["Póliza", "Placa", "Fecha", "Vence", "Estado", "Acciones"]}
             filas={ficha.soats.map((s) => [
               s.soat,
               s.placa ?? "—",
               formatearFecha(s.fecha_soat),
               formatearFecha(s.fecha_venc_soat),
               <InsigniaDocumento key="e" estado={s.estado_actual} />,
+              accionesSoat(s),
             ])}
           />
         </Tarjeta>
@@ -277,7 +303,10 @@ export function PaginaFichaContacto() {
       />
       <FormularioRevision revision={nuevaRtm ? null : undefined} motos={ficha.motos} alCerrar={() => setNuevaRtm(false)} />
       <FormularioSoat soat={nuevoSoat ? null : undefined} motos={ficha.motos} alCerrar={() => setNuevoSoat(false)} />
-      <FormularioAbono abierto={nuevoAbono} contacto={contacto} motos={ficha.motos} alCerrar={() => setNuevoAbono(false)} />
+      <FormularioAbono abierto={nuevoAbono} cliente={contacto} motos={ficha.motos} alCerrar={() => setNuevoAbono(false)} />
+      <FormularioMotoDialogo moto={editandoMoto} alCerrar={() => setEditandoMoto(undefined)} />
+      <DialogoDesasociar moto={desasociando} alCerrar={() => setDesasociando(null)} />
+      {dialogos}
     </>
   );
 }

@@ -109,6 +109,26 @@ class TestAdministracionUsuarios:
         assert usuario_operativo.is_active is False
         assert api_admin.patch(ruta, {"nip": "otro"}).json()["nip"] == usuario_operativo.nip
 
+    def test_cambiar_el_rol_cierra_las_sesiones_abiertas(self, api_admin: ClienteApi, grupos: None) -> None:
+        """Quien pasa de administrador a usuario no sigue con los permisos viejos en una sesión ya abierta."""
+        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        degradado = crear_usuario("700010", "administrador")
+        sesion = RefreshToken.for_user(degradado)
+        respuesta = api_admin.patch(f"/api/v1/usuarios/{degradado.nip}", {"rol": "usuario"})
+        assert respuesta.status_code == 200, respuesta.json()
+        token = OutstandingToken.objects.get(jti=sesion["jti"])
+        assert hasattr(token, "blacklistedtoken")
+
+    def test_cambiar_solo_el_nombre_no_cierra_sesiones(self, api_admin: ClienteApi, usuario_operativo: Usuario) -> None:
+        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        sesion = RefreshToken.for_user(usuario_operativo)
+        api_admin.patch(f"/api/v1/usuarios/{usuario_operativo.nip}", {"nombre": "OTRO NOMBRE"})
+        assert not hasattr(OutstandingToken.objects.get(jti=sesion["jti"]), "blacklistedtoken")
+
     def test_filtros_usuarios(self, api_admin: ClienteApi, usuario_operativo: Usuario) -> None:
         total = lambda **f: api_admin.get(  # noqa: E731
             "/api/v1/usuarios", {f"filter[{k}]": v for k, v in f.items()}

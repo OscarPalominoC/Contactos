@@ -98,7 +98,7 @@ export const motoSchema = z.object({
   modelo: texto,
   linea: texto,
   cilindraje: z.number().nullable().default(null),
-  nip_contacto: texto,
+  nip_contacto: z.string().nullable(),
   nombre_contacto: z.string().nullable().optional(),
   nro_soat: texto,
   fecha_soat: textoNulo,
@@ -205,7 +205,20 @@ export const usoDeAbonoSchema = z.object({
 });
 export type UsoDeAbono = z.infer<typeof usoDeAbonoSchema>;
 
+/** Una línea del recibo (multiabono): tipo, moto, valor y lo que le queda. */
+export const lineaAbonoSchema = z.object({
+  id: z.number(),
+  tipo: tipoAbono,
+  tipo_nombre: texto,
+  placa: texto,
+  tipo_vehiculo: texto,
+  valor: z.number(),
+  saldo: z.number(),
+});
+export type LineaAbono = z.infer<typeof lineaAbonoSchema>;
+
 export const abonoSchema = z.object({
+  lineas: z.array(lineaAbonoSchema).default([]),
   consecutivo: z.number(),
   fecha: texto,
   tipo: z.enum(["rtm", "soat"]),
@@ -285,6 +298,19 @@ export const reciboAbonoSchema = z.object({
 });
 export type ReciboAbono = z.infer<typeof reciboAbonoSchema>;
 
+/** Saldo de abonos de un cliente, para imprimir y entregar (excepción a RN-12 aprobada el 2026-11-30). */
+export const saldoClienteSchema = z.object({
+  empresa: z.object({ nombre: texto, nit: texto, direccion: texto, ciudad: texto, telefonos: texto, celular: texto }),
+  contacto: z.object({ nip: texto, nombre: texto, celular: texto, correo: texto }),
+  generado_en: texto,
+  generado_por: texto,
+  saldo_total: z.number(),
+  saldo_por_moto: z.array(z.object({ placa: texto, saldo: z.number() })),
+  abonos: z.array(abonoSchema),
+  usos: z.array(usoAbonosSchema),
+});
+export type SaldoCliente = z.infer<typeof saldoClienteSchema>;
+
 export const fichaSchema = z.object({
   contacto: contactoSchema,
   motos: z.array(motoSchema),
@@ -333,6 +359,20 @@ export const porLlamarSchema = z.object({
   observacion: texto,
 });
 export type PorLlamar = z.infer<typeof porLlamarSchema>;
+
+/** Cumpleaños del periodo sin llamada realizada; los intentos sin éxito siguen, con su llamada. */
+export const cumpleanosPorLlamarSchema = z.object({
+  nip: texto,
+  nombre: texto,
+  celular: texto,
+  dia_nac: z.number(),
+  mes_nac: z.number(),
+  llamada_id: z.number().nullable(),
+  estado: z.enum([...ESTADOS_LLAMADA, "sin_llamar"]),
+  num_llamadas: z.number(),
+  observacion: texto,
+});
+export type CumpleanosPorLlamar = z.infer<typeof cumpleanosPorLlamarSchema>;
 
 export const esServidorSchema = z.object({
   es_servidor: z.boolean(),

@@ -40,13 +40,14 @@ Cargarlas según la tarea:
 
 ## Reglas del negocio que no se rompen
 
-- **RN-12, sin exportación:** no hay rutas de exportación, descarga ni impresión de listados. Solo hay **tres excepciones**, todas auditadas (las dos primeras aprobadas el 2026-11-28; la tercera, el 2026-11-30):
-  - `GET /api/v1/contactos/sarlaft/exportar` (solo administrador, permiso `contactos.exportar_sarlaft`);
+- **RN-12, sin exportación:** no hay rutas de exportación, descarga ni impresión de listados. Solo hay **cuatro excepciones**, todas auditadas (las dos primeras aprobadas el 2026-11-28; las otras dos, el 2026-11-30):
+  - `GET /api/v1/contactos/sarlaft/exportar` (administrador y usuario desde el 2026-11-30, permiso `contactos.exportar_sarlaft`);
   - el recibo de abono imprimible (`/abonos/:consecutivo/recibo`);
-  - el informe de abonos imprimible (`GET /api/v1/abonos/informe`, pantalla `/abonos/informe`; solo administrador, permiso `abonos.ver_informe_abonos`).
+  - el informe de abonos imprimible (`GET /api/v1/abonos/informe`, pantalla `/abonos/informe`; solo administrador, permiso `abonos.ver_informe_abonos`);
+  - el saldo de abonos por cliente imprimible (`GET /api/v1/abonos/saldo-cliente/<documento>`, pantalla `/abonos/saldo/:nip`; administrador y usuario, permiso `abonos.ver_saldo_cliente`).
 
   `tests/test_contrato_api.py::RUTAS_EXPORTACION_PERMITIDAS` es la lista; agregar otra exige aprobación de la empresa.
-- **Nada se borra:** contactos se inhabilitan; RTM y SOAT se anulan; los abonos se usan (por partes, con saldo, desde «Hacer efectivo») o se anulan con motivo si no tienen usos (no se editan ni se borran). El consecutivo de recibos empieza en 1, sin huecos (`apps/abonos/servicios.py`).
+- **Nada se borra:** contactos se inhabilitan; RTM y SOAT se anulan; los abonos (uno o varios renglones por recibo, «multiabono») se usan (por partes, con saldo, desde «Hacer efectivo») o se anulan con motivo si no tienen usos; solo el administrador corrige los renglones de un abono sin usar (número y fecha no cambian) y nunca se borran. Una moto vendida se desasocia (propietario vacío), no se borra. El consecutivo de recibos empieza en 1, sin huecos (`apps/abonos/servicios.py`).
 - **SARLAFT:**
   - El contacto usa el formato de la planilla (`apps/contactos/sarlaft.py`, listas en `sarlaft_listas.py`, generadas desde la hoja `_Listas`). Los campos con asterisco son obligatorios al crear y al editar; cambiar solo `contactar_*` no lo exige.
   - Al registrar una RTM, el SARLAFT se toma a quien trae la moto: el `presentante` si es otra persona (queda como contacto, con las llamadas apagadas) o, si no, el propietario.

@@ -101,7 +101,11 @@ def test_metodo_no_permitido_es_405(api_admin: ClienteApi, contacto: Contacto) -
 
 
 # Excepciones acotadas a RN-12 (decisión de la empresa, 2026-11-28 y 2026-11-30): solo administrador y con auditoría.
-RUTAS_EXPORTACION_PERMITIDAS = ("api/v1/^contactos/sarlaft/exportar$", "api/v1/^abonos/informe$")
+RUTAS_EXPORTACION_PERMITIDAS = (
+    "api/v1/^contactos/sarlaft/exportar$",
+    "api/v1/^abonos/informe$",
+    "api/v1/^abonos/saldo-cliente/(?p<nip>[^/]+)$",  # saldo por cliente imprimible, aprobado el 2026-11-30
+)
 
 
 def test_sin_rutas_de_exportacion() -> None:

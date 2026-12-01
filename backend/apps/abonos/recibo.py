@@ -21,7 +21,13 @@ def datos_recibo(abono: Abono) -> dict[str, Any]:
         "empresa": EMPRESA,
         "leyenda": LEYENDA,
         "abono": AbonoSerializer(abono).data,
-        "valor_soat": abono.valor if abono.tipo == "soat" else None,
-        "valor_rtm": abono.valor if abono.tipo == "rtm" else None,
+        "valor_soat": _suma(abono, "soat"),
+        "valor_rtm": _suma(abono, "rtm"),
         "total": abono.valor,
     }
+
+
+def _suma(abono: Abono, tipo: str) -> int | None:
+    """Total de las líneas de ese tipo; None si el recibo no tiene líneas de ese tipo."""
+    valores = [lin.valor for lin in abono.lineas.all() if lin.tipo == tipo]
+    return sum(valores) if valores else None

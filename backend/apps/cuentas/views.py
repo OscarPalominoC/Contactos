@@ -262,9 +262,11 @@ class UsuarioViewSet(BaseViewSet):
         auditar(self.request, "crear", usuario, {"nip": usuario.nip, "rol": usuario.rol})
 
     def perform_update(self, serializer: Any) -> None:
+        rol_anterior = serializer.instance.rol
         usuario = serializer.save()
         usuario.sincronizar_grupo()
-        if not usuario.is_active:
+        # Al desactivar o cambiar el rol se cierran sus sesiones: no sigue con los permisos anteriores.
+        if not usuario.is_active or usuario.rol != rol_anterior:
             from apps.cuentas.servicios import revocar_sesiones
 
             revocar_sesiones(usuario)

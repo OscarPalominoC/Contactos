@@ -61,6 +61,9 @@ class Moto(Auditable):
         db_constraint=False,
         db_column="nip_contacto",
         related_name="motos",
+        null=True,
+        blank=True,
+        help_text="Vacío = propietario por definir (el cliente vendió la moto y aún no se sabe quién la compró).",
     )
     nro_soat = models.CharField(max_length=100, blank=True, default="")
     fecha_soat = models.DateField(null=True, blank=True)

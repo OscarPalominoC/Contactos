@@ -98,9 +98,9 @@ class TestCrear:
 
 
 class TestInmutable:
-    def test_no_se_edita_ni_se_borra(self, api_admin: ClienteApi, moto_completa: Moto) -> None:
+    def test_no_se_borra_y_solo_se_editan_las_lineas(self, api_admin: ClienteApi, moto_completa: Moto) -> None:
         abono(api_admin, moto_completa.placa)
-        assert api_admin.patch("/api/v1/abonos/1", {"valor": 1}).status_code == 405
+        assert api_admin.patch("/api/v1/abonos/1", {"valor": 1}).status_code == 422
         assert api_admin.put("/api/v1/abonos/1", {"valor": 1}).status_code == 405
         assert api_admin.delete("/api/v1/abonos/1").status_code == 405
         assert Abono.objects.get(consecutivo=1).valor == 150000

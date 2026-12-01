@@ -48,19 +48,26 @@ function desdeContacto(c: Contacto): { valores: FormularioContacto; invalido: st
   };
 }
 
-/** Casilla maestra + una casilla por canal. La maestra queda «indeterminada» si solo algunos están marcados. */
-function PreferenciasContacto({
+/**
+ * Casilla maestra + una casilla por canal. La maestra queda «indeterminada» si solo algunos están marcados.
+ * `soloLectura` desactiva todo (quien no puede editar contactos); `children` va al final (p. ej. el botón de guardar).
+ */
+export function PreferenciasContacto({
   valores,
   bloqueados,
   alCambiar,
+  soloLectura = false,
+  children,
 }: {
   valores: Record<Canal, boolean>;
   bloqueados: Partial<Record<Canal, string>>;
   alCambiar: (cambios: Partial<Record<Canal, boolean>>) => void;
+  soloLectura?: boolean;
+  children?: React.ReactNode;
 }) {
   const idAyuda = useId();
   const maestro = useRef<HTMLInputElement>(null);
-  const disponibles = CANALES.filter((c) => !bloqueados[c.campo]);
+  const disponibles = soloLectura ? [] : CANALES.filter((c) => !bloqueados[c.campo]);
   const marcados = disponibles.filter((c) => valores[c.campo]).length;
   const todos = disponibles.length > 0 && marcados === disponibles.length;
   const algunos = marcados > 0 && !todos;
@@ -92,13 +99,19 @@ function PreferenciasContacto({
             <input
               type="checkbox"
               checked={valores[c.campo]}
-              disabled={Boolean(bloqueados[c.campo])}
+              disabled={soloLectura || Boolean(bloqueados[c.campo])}
               onChange={(e) => alCambiar({ [c.campo]: e.target.checked })}
             />
             {c.texto}
           </label>
         ))}
       </div>
+      {CANALES.filter((c) => bloqueados[c.campo]).map((c) => (
+        <p key={c.campo} className="texto-secundario mt-2 text-xs">
+          {c.texto}: {bloqueados[c.campo]}
+        </p>
+      ))}
+      {children}
     </fieldset>
   );
 }
@@ -127,7 +140,10 @@ export function FormularioContactoDialogo({ contacto, alCerrar }: { contacto: Co
   const enviar = () => {
     const datos = validar(formularioContactoSchema);
     if (!datos) return;
-    guardar.mutate(cuerpoContacto(datos, edicion), { onError: erroresServidor });
+    const cuerpo = cuerpoContacto(datos, edicion);
+    // Al editar, las preferencias se cambian aparte en la ficha; solo se apaga el cumpleaños si la fecha no existe.
+    if (edicion && bloqueoCumple) cuerpo.contactar_cumpleanos = false;
+    guardar.mutate(cuerpo, { onError: erroresServidor });
   };
 
   const cumpleCompleto = Boolean(valores.fecha_nacimiento) || (valores.dia_nac !== "" && valores.mes_nac !== "");
@@ -197,11 +213,14 @@ export function FormularioContactoDialogo({ contacto, alCerrar }: { contacto: Co
             { valor: "inhabilitado", texto: "Inhabilitado (no se le llama)" },
           ]}
         />
+        {/* Al editar, las preferencias se cambian aparte, en la información del contacto (ficha). */}
+        {!edicion && (
         <PreferenciasContacto
           valores={valores}
           bloqueados={{ contactar_cumpleanos: bloqueoCumple }}
           alCambiar={(cambios) => setValores((v) => ({ ...v, ...cambios }))}
         />
+        )}
       </div>
     </DialogoFormulario>
   );

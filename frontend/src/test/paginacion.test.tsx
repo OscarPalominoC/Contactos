@@ -23,6 +23,17 @@ const AUD = { creado_en: null, actualizado_en: null, creado_por: "", actualizado
 const PROPIETARIO = { propietario_nip: CONTACTO.nip, propietario_nombre: "CLIENTE DE PRUEBA" };
 const FILAS: Record<string, unknown> = {
   "/contactos": CONTACTO,
+  "/llamadas-cumpleanos/por-llamar": {
+    nip: "1000000001",
+    nombre: "CLIENTE DE PRUEBA",
+    celular: "3000000000",
+    dia_nac: 15,
+    mes_nac: 5,
+    llamada_id: null,
+    estado: "sin_llamar",
+    num_llamadas: 0,
+    observacion: "",
+  },
   "/motos": {
     placa: "ABC12D",
     marca: "HONDA",
@@ -135,7 +146,7 @@ const casos: [string, () => ReactElement, string, string | null, string][] = [
   ["Revisiones RTM", () => <PaginaRevisiones />, "/revisiones", "Buscar por placa o certificado", "/revisiones"],
   ["SOAT", () => <PaginaSoat />, "/soats", "Buscar por placa o póliza", "/soat"],
   ["Llamadas RTM pendientes", () => <PaginaLlamadas />, "/llamadas-rtm/por-llamar", null, "/llamadas?pestana=rtm"],
-  ["Cumpleaños del periodo", () => <PaginaLlamadas />, "/contactos", null, "/llamadas?pestana=cumpleanos"],
+  ["Cumpleaños del periodo", () => <PaginaLlamadas />, "/llamadas-cumpleanos/por-llamar", null, "/llamadas?pestana=cumpleanos"],
 ];
 
 describe("Paginación", () => {

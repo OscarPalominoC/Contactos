@@ -92,7 +92,20 @@ const LLAMADA_PLACA = {
   ...AUD,
 };
 
+const CUMPLE_PENDIENTE = {
+  nip: CONTACTO.nip,
+  nombre: CONTACTO.nombre,
+  celular: CONTACTO.celular,
+  dia_nac: 15,
+  mes_nac: 5,
+  llamada_id: null as number | null,
+  estado: "sin_llamar",
+  num_llamadas: 0,
+  observacion: "",
+};
+
 const DATOS: Record<string, unknown> = {
+  "/llamadas-cumpleanos/por-llamar": paginado([CUMPLE_PENDIENTE]),
   "/contactos": paginado([CONTACTO]),
   "/motos": paginado([MOTO]),
   "/revisiones": paginado([REVISION]),
@@ -253,28 +266,34 @@ describe("Llamadas por vencimiento", () => {
 });
 
 describe("Cumpleaños", () => {
-  it("pendientes solo consulta los cumpleaños del periodo (sin la bitácora)", async () => {
+  it("pendientes consulta los cumpleaños por llamar (sin la bitácora)", async () => {
     renderizar(<PaginaLlamadas />, { ruta: "/llamadas?pestana=cumpleanos" });
     await screen.findByRole("region", { name: "Cumpleaños del periodo" });
-    await waitFor(() => expect(rutasPedidas()).toContain("/contactos"));
+    await waitFor(() => expect(rutasPedidas()).toContain("/llamadas-cumpleanos/por-llamar"));
     expect(rutasPedidas()).not.toContain("/llamadas-cumpleanos");
-    expect(screen.queryByRole("region", { name: /Llamadas pendientes de Cumpleaños/ })).toBeNull();
+    expect(rutasPedidas()).not.toContain("/contactos");
     await userEvent.click(screen.getByRole("button", { name: "Historial de llamadas" }));
     await waitFor(() => expect(rutasPedidas()).toContain("/llamadas-cumpleanos"));
   });
 
-  it.each([
-    ["Nombre", "nombre"],
-    ["Cumpleaños", "cumpleanos"],
-    ["Celular", "celular"],
-  ])("ordena por %s", async (columna, campo) => {
+  it("un intento sin éxito sigue pendiente, al final, con su estado y «Nuevo intento»", async () => {
+    const sinLlamar = { ...CUMPLE_PENDIENTE, nip: "1", nombre: "SIN LLAMAR" };
+    const ocupada = { ...CUMPLE_PENDIENTE, nip: "2", nombre: "OCUPADO", llamada_id: 41, estado: "ocupada", num_llamadas: 2, observacion: "NO CONTESTA" };
+    api.get.mockImplementation(async (ruta: string) => ({
+      data: ruta === "/llamadas-cumpleanos/por-llamar" ? paginado([sinLlamar, ocupada]) : paginado([]),
+    }));
+    api.post.mockResolvedValue({ data: {} });
     renderizar(<PaginaLlamadas />, { ruta: "/llamadas?pestana=cumpleanos" });
     const tarjeta = await screen.findByRole("region", { name: "Cumpleaños del periodo" });
-    await within(tarjeta).findByRole("link", { name: "CLIENTE DE PRUEBA" });
-    const encabezado = within(tarjeta).getByRole("columnheader", { name: new RegExp(columna) });
-    await userEvent.click(within(encabezado).getByRole("button"));
-    await waitFor(() => expect(ultimosParametros("/contactos").sort).toBe(campo));
-    await userEvent.click(within(encabezado).getByRole("button"));
-    await waitFor(() => expect(ultimosParametros("/contactos").sort).toBe(`-${campo}`));
+    await within(tarjeta).findByRole("link", { name: "OCUPADO" });
+    const filas = within(tarjeta).getAllByRole("row").map((f) => f.textContent ?? "");
+    expect(filas.findIndex((t) => t.includes("SIN LLAMAR"))).toBeLessThan(filas.findIndex((t) => t.includes("OCUPADO")));
+    expect(within(tarjeta).getByText("Sin llamar")).toBeInTheDocument();
+    expect(within(tarjeta).getByRole("button", { name: "Registrar llamada a SIN LLAMAR" })).toBeInTheDocument();
+    expect(tarjeta).toHaveTextContent("NO CONTESTA");
+    await userEvent.click(within(tarjeta).getByRole("button", { name: "Nuevo intento para OCUPADO" }));
+    const intento = screen.getByRole("dialog", { name: "Nuevo intento: OCUPADO" });
+    await userEvent.click(within(intento).getByRole("button", { name: "Registrar intento" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/llamadas-cumpleanos/41/intentos", expect.anything(), expect.anything()));
   });
 });

@@ -72,8 +72,9 @@ class Revision(Auditable):
         return estado_calculado(self.estado, self.fecha_venc_certificado)
 
     @property
-    def persona_sarlaft_id(self) -> str:
+    def persona_sarlaft_id(self) -> str | None:
         """Documento de la persona a la que se le toma el SARLAFT: el presentante o, si no hay, el propietario."""
+        # None solo si la moto ya tiene propietario por definir y la RTM no registró quién la trajo.
         return self.presentante_id or self.moto.contacto_id
 
 

@@ -1,7 +1,7 @@
 ---
 persona: oscar
 ia: Claude Code (Claude Opus 5.5)
-actualizado: 2026-11-16 18:05
+actualizado: 2026-11-30 18:00
 zona_horaria: America/Bogota
 ---
 # Manual de administración — Check Contactos
@@ -9,9 +9,10 @@ zona_horaria: America/Bogota
 ## Django Admin
 
 - **URL:** `http://127.0.0.1:8000/<ADMIN_URL>` (el valor de `ADMIN_URL` está en `backend/.env`). La ruta `/admin/` no existe a propósito.
-- **Acceso:** solo usuarios con rol `administrador` (`is_staff`). El ingreso usa la misma clave y el mismo bloqueo por intentos fallidos que la aplicación.
+- **Acceso:** solo usuarios con rol `administrador` (`is_staff`). El ingreso usa la misma clave que la aplicación. Con `ENVIRONMENT=local` (servidor de la empresa) no hay bloqueo por intentos fallidos ni límite de peticiones; en el VPS, 5 fallos bloquean documento + IP una hora y el ingreso admite 10 peticiones por minuto.
 - **Funciones:**
   - Ver y editar contactos, motos, RTM, SOAT, llamadas y catálogos, con búsqueda, filtros y navegación por fecha.
+  - Los archivos estáticos del Admin (estilos e íconos) los sirve el propio backend con WhiteNoise, sin otro servidor.
   - En **Usuarios**, la acción **Reiniciar clave temporal** muestra la clave nueva una sola vez y obliga a cambiarla. Reiniciar también levanta el bloqueo de axes.
   - **Común → Registros de auditoría:** quién creó, editó o anuló qué, y cuándo (solo lectura).
   - **Común → Rechazos de importación:** las filas del legado que no se pudieron cargar, con el motivo.
@@ -23,17 +24,18 @@ zona_horaria: America/Bogota
 | Recurso | administrador | ingeniero | técnico | usuario |
 |---|---|---|---|---|
 | Contactos | CRUD | Ver | Ver | Ver, crear y editar |
-| Motos | CRUD | Ver y editar | Ver | Ver, crear y editar |
+| Motos | CRUD y desasociar | Ver, editar y desasociar | Ver | Ver, crear, editar y desasociar |
 | Marcas y líneas | CRUD | CRUD | Ver | Ver |
-| Revisiones RTM | CRUD y anular | Ver, crear y editar | Ver y crear | Ver, crear y editar |
-| SOAT | CRUD y anular | Ver | Ver | Ver, crear y editar |
+| Revisiones RTM | CRUD y anular | Ver, crear, editar y anular | Ver, crear, editar y anular | Ver, crear, editar y anular |
+| SOAT | CRUD y anular | Ver, editar y anular | Ver, editar y anular | Ver, crear, editar y anular |
 | Llamadas | CRUD | Ver | Ver | Ver, crear y editar |
-| Abonos | Ver, crear, hacer efectivo y anular | Ver | Ver | Ver, crear y hacer efectivo |
+| Abonos | Ver, crear, hacer efectivo, editar sin usar y anular | Ver | Ver | Ver, crear y hacer efectivo |
+| Saldo de abonos por cliente (imprimible) | Sí | No | No | Sí |
 | Informe de abonos | Sí | No | No | No |
-| Exportar SARLAFT | Sí | No | No | No |
+| Exportar SARLAFT | Sí | No | No | Sí (`cuentas/0008_usuario_exporta_sarlaft.py`) |
 | Usuarios y Admin | Sí | No | No | No |
 
-La matriz se carga con la migración `cuentas/0002_roles.py`; los permisos de abonos con `cuentas/0003_permisos_abonos.py` el de SARLAFT con `cuentas/0004_permiso_exportar_sarlaft.py` y el del informe de abonos con `cuentas/0005_permiso_informe_abonos.py`. Los abonos no se editan ni se borran (ni en el Admin, donde son solo de consulta). El consecutivo de los recibos empieza en 1 y no deja huecos. El recibo es el mismo para las dos sedes de CHECK LTDA.; cada abono guarda la sede donde se creó (`EMPRESA` del servidor) y el recibo la muestra. Los abonos se usan por partes: cada **Hacer efectivo** (`POST /api/v1/abonos/hacer-efectivo`) guarda para qué se usó (RTM o SOAT, moto y documento) y de qué recibos salió el dinero, y baja el **saldo** de cada abono (migración `abonos/0004_saldo_y_usos.py`; los abonos activos de antes quedan con todo su valor como saldo). Un abono con usos no se anula. El informe de abonos (`GET /api/v1/abonos/informe?desde=&hasta=`, máximo un año) queda en la auditoría con la acción `ver_informe`. Para cambiarla, cree una migración nueva; no edite una migración ya aplicada.
+La matriz se carga con la migración `cuentas/0002_roles.py`; los permisos de abonos con `cuentas/0003_permisos_abonos.py` el de SARLAFT con `cuentas/0004_permiso_exportar_sarlaft.py` y el del informe de abonos con `cuentas/0005_permiso_informe_abonos.py`. Los abonos no se borran (en el Admin son solo de consulta). Un recibo puede tener varias líneas (multiabono, tabla `abonos_linea`; cada línea tiene tipo, moto, valor y saldo, y todas las motos son del mismo cliente). La migración `abonos/0006_una_linea_por_abono.py` deja a cada abono anterior con una línea igual a él. Solo el administrador (`change_abono`, migración `cuentas/0007_permisos_editar_abono_y_saldo.py`) corrige con `PATCH /api/v1/abonos/<n>` las líneas de un abono activo que no se ha usado; el número y la fecha no cambian y la auditoría guarda `lineas_anteriores` y `valor_anterior`. El saldo por cliente (`GET /api/v1/abonos/saldo-cliente/<documento>`, permiso `ver_saldo_cliente`, administrador y usuario) es la cuarta excepción a la regla de no exportar, aprobada el 2026-11-30, y queda en la auditoría con la acción `ver_saldo`. Las RTM y los SOAT los editan y anulan los cuatro roles (`cuentas/0006_editar_rtm_soat_todos.py`); anular exige el permiso de editar (`change_revision` o `change_soat`). Al corregir el número de una RTM o de un SOAT, los abonos y usos que apuntaban al número viejo pasan al nuevo y la auditoría guarda el número anterior en `clave_anterior`. Una moto vendida se desasocia con `POST /api/v1/motos/<placa>/desasociar` (permiso `change_moto`): su propietario queda vacío («Propietario por definir», migración `vehiculos/0003_moto_propietario_por_definir.py`), las RTM anteriores sin presentante quedan con el vendedor como presentante (así el SARLAFT de esos períodos no cambia y siguen en su ficha) y la auditoría registra la acción `desasociar` con el propietario anterior. La ficha del contacto también muestra las RTM de motos que ya vendió en las que figura como presentante. Las preferencias de contacto se guardan con un `PATCH` que solo lleva los campos `contactar_*`, que no exige el SARLAFT completo. El consecutivo de los recibos empieza en 1 y no deja huecos. El recibo es el mismo para las dos sedes de CHECK LTDA.; cada abono guarda la sede donde se creó (`EMPRESA` del servidor) y el recibo la muestra. Los abonos se usan por partes: cada **Hacer efectivo** (`POST /api/v1/abonos/hacer-efectivo`) guarda para qué se usó (RTM o SOAT, moto y documento) y de qué recibos salió el dinero, y baja el **saldo** de cada abono (migración `abonos/0004_saldo_y_usos.py`; los abonos activos de antes quedan con todo su valor como saldo). Un abono con usos no se anula. El informe de abonos (`GET /api/v1/abonos/informe?desde=&hasta=`, máximo un año) queda en la auditoría con la acción `ver_informe`. Para cambiarla, cree una migración nueva; no edite una migración ya aplicada.
 
 ## SARLAFT
 
@@ -109,7 +111,7 @@ Desde **Tablero → Cargar respaldo** (solo un administrador, y solo desde el eq
 
 - **Origen de las cuentas:** se crearon con `crear_cuentas_temporales`. La columna `clave` del legado nunca se leyó.
 - **Entrega de claves:** `CREDENCIALES_TEMPORALES.md` se entrega en persona. Destrúyalo cuando todos hayan cambiado su clave. En la pantalla Usuarios, quien aún no la ha cambiado aparece con la insignia «Clave temporal»; en Django Admin se puede filtrar por «debe cambiar clave».
-- **Desactivar una cuenta:** cierra todas sus sesiones al instante.
+- **Desactivar una cuenta o cambiarle el rol:** cierra todas sus sesiones al instante; al volver a entrar ya tiene los permisos del rol nuevo. Además, la interfaz recarga los permisos cada vez que renueva la sesión.
 - **Política de claves (desarrollo local):** mínimo 5 caracteres; se permite incluir nombre o documento. Solo se impide repetir la clave actual o una de las 3 anteriores. Se define en `AUTH_PASSWORD_VALIDATORS` (`backend/config/settings.py`); para producción conviene volver a exigir longitud ≥ 12 y los validadores de similitud, claves comunes y solo numéricas.
 - **Cambiar el propio nombre:** cada usuario lo hace desde su nombre en la barra superior (`PATCH /api/v1/auth/yo`, queda en la auditoría). No disponible mientras la clave sea temporal.
 - **Pruebas de punta a punta y auditoría de accesibilidad:** `bash scripts/e2e.sh` (Git Bash) levanta un stack aislado con base vacía, prueba el nginx, siembra cuentas de prueba y corre en Docker todas las pruebas de Playwright, incluida la auditoría axe-core (WCAG 2.1 A/AA) de todas las pantallas en modo claro y oscuro. Al terminar lo borra todo; no toca la base de trabajo.
@@ -123,8 +125,11 @@ Desde **Tablero → Cargar respaldo** (solo un administrador, y solo desde el eq
   4. Abrir el puerto en el firewall de Windows (PowerShell como administrador, una sola vez): `New-NetFirewallRule -DisplayName "Check Contactos" -Direction Inbound -Protocol TCP -LocalPort 5177 -Action Allow -Profile Private,Domain`.
   5. Ver la IP del servidor con `ipconfig` (por ejemplo `192.168.1.5`). Los computadores de la red entran por `http://192.168.1.5:5177/` (en el propio servidor, `http://localhost:5177/`). Las direcciones guardadas de antes con `/contactos/` llevan al Tablero o al ingreso; conviene fijar esa IP en el router para que no cambie.
 - **Comprobar desde otro computador:** `http://<IP del servidor>:5177/api/v1/salud` debe responder `{"estado": …}`. Si no carga nada, revisar el firewall; si aparece el fondo con «No se pudo conectar con el servidor», revisar que el backend esté en `ENVIRONMENT=local` (`docker exec check_backend env | findstr ENVIRONMENT`).
+- **Reinicio automático (observador):** el servicio `check_observador` (`docker/observador/observar.sh`) revisa cada 30 s los contenedores con la etiqueta `check.observador=reiniciar` (base, backend y frontend) y reinicia el que Docker marque como *unhealthy*. El chequeo del backend (`/salud`) consulta la base de verdad, y Django descarta las conexiones muertas (`CONN_HEALTH_CHECKS`), así que un reinicio de la base ya no deja la app «sin conexión». Para ver lo que ha hecho: `docker logs check_observador`. Los contenedores que se caen los vuelve a levantar Docker (`restart: unless-stopped`); uno detenido a mano no se toca.
 - **Arranque:** `scripts\iniciar.ps1`.
 - **Respaldo:** `scripts\respaldar.ps1`.
+- **Carpeta de respaldos:** el backend monta `./respaldos` del proyecto en `/app/respaldos`, así los respaldos quedan en el equipo y no se pierden al recrear el contenedor. Para guardarlos en otra unidad, en `.env` (junto a `docker-compose.yml`) se define, por ejemplo, `RESPALDOS_ORIGEN=D:/` y `RESPALDOS_DESTINO=/mnt/d`, se recrea el backend (`docker compose up -d backend`) y en la aplicación se escribe la ruta `D:\Respaldos`. Dentro de Docker, una ruta con cualquier letra de unidad se busca en `/mnt/<letra>`; si esa unidad no está montada, la configuración la rechaza con el aviso «La unidad D:\ no está montada en el contenedor Docker». Las rutas de `F:\Check\…` siguen funcionando aunque `/mnt/f` no exista (se toman de `/app`).
+- **Llamadas de cumpleaños pendientes:** `GET /api/v1/llamadas-cumpleanos/por-llamar` (rango de cumpleaños y `filter[fiel_anos]`) devuelve a quienes cumplen años en el periodo y no tienen una llamada «Realizada» (cuenta la hecha hasta 30 días antes); los intentos sin éxito van al final.
 - **Rendimiento medido** en el equipo local con los datos reales (50 peticiones por ruta):
 
   | Ruta | p95 |

@@ -4,6 +4,8 @@ import re
 from datetime import date
 from typing import Any
 
+from django.db import transaction
+from django.db.models import ForeignObjectRel
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -34,7 +36,7 @@ class RevisionSerializer(FechasSegurasMixin, serializers.ModelSerializer):  # ty
     presentante_nombre = serializers.CharField(
         source="presentante.nombre", read_only=True, default=None, allow_null=True
     )
-    persona_sarlaft_nip = serializers.CharField(source="persona_sarlaft_id", read_only=True)
+    persona_sarlaft_nip = serializers.CharField(source="persona_sarlaft_id", read_only=True, allow_null=True)
 
     class Meta:
         model = Revision
@@ -101,9 +103,8 @@ class RevisionEscrituraSerializer(SerializerEstricto):
         limpio = valor.strip().upper()
         if not limpio:
             raise serializers.ValidationError("El número de certificado es obligatorio.")
-        if self.instance is not None and limpio != self.instance.certificado:
-            raise serializers.ValidationError("El número de certificado no se puede cambiar.")
-        if self.instance is None and Revision.objects.filter(certificado=limpio).exists():
+        actual = getattr(self.instance, "certificado", None)
+        if limpio != actual and Revision.objects.filter(certificado=limpio).exists():
             raise Conflicto("Ya existe una revisión con ese certificado.")
         return limpio
 
@@ -137,6 +138,15 @@ class RevisionEscrituraSerializer(SerializerEstricto):
     def _validar_sarlaft(self, placa: str, diferente: bool, bruto: dict[str, Any] | None) -> None:
         """El SARLAFT se toma a quien trae la moto: el presentante (si se marcó) o el propietario."""
         nip_propietario = Moto.objects.filter(placa=placa).values_list("contacto_id", flat=True).first()
+        if not diferente and nip_propietario is None:
+            raise serializers.ValidationError(
+                {
+                    "propietario": [
+                        "La moto tiene propietario por definir: marque que la trae otra persona "
+                        "o asigne el propietario editando la moto."
+                    ]
+                }
+            )
         if not diferente:
             propietario = Contacto.objects.filter(nip=nip_propietario).first()
             faltantes = campos_faltantes(propietario) if propietario else ["nip"]
@@ -165,6 +175,31 @@ class RevisionEscrituraSerializer(SerializerEstricto):
             datos["presentante"] = guardar_presentante(self._presentante, self.context["request"])
         revision: Revision = super().create(datos)
         return revision
+
+    def update(self, instancia: Revision, datos: dict[str, Any]) -> Revision:
+        nuevo = datos.pop("certificado", instancia.certificado)
+        with transaction.atomic():
+            if nuevo != instancia.certificado:
+                instancia = cambiar_llave(instancia, nuevo)
+            revision: Revision = super().update(instancia, datos)
+        return revision
+
+
+def cambiar_llave(instancia: Revision | Soat, nueva: str) -> Any:
+    """Corrige el número (la llave primaria) y lleva a la nueva llave los abonos y usos que apuntaban a la vieja.
+
+    Las llaves foráneas de PostgreSQL son diferidas: se verifican al confirmar la transacción.
+    """
+    modelo = type(instancia)
+    anterior = instancia.pk
+    modelo.objects.select_for_update().filter(pk=anterior).first()
+    for relacion in modelo._meta.get_fields():
+        # Relaciones inversas (abonos y usos de abonos que apuntan a esta RTM o SOAT).
+        if isinstance(relacion, ForeignObjectRel) and not relacion.many_to_many:
+            campo = relacion.field
+            campo.model._default_manager.filter(**{campo.attname: anterior}).update(**{campo.attname: nueva})
+    modelo.objects.filter(pk=anterior).update(**{modelo._meta.pk.attname: nueva})
+    return modelo.objects.get(pk=nueva)
 
 
 def guardar_presentante(serializer: ContactoEscrituraSerializer, request: Any) -> Contacto:
@@ -261,14 +296,17 @@ class SoatEscrituraSerializer(SerializerEstricto):
             datos["moto_id"] = datos.pop("placa")
         numero = datos.pop("numero", None)
         aseguradora = datos.pop("aseguradora", None)
+        if self.instance is not None:
+            # Al editar se puede corregir solo el número o solo la aseguradora: lo otro se conserva.
+            numero_actual, _, aseguradora_actual = self.instance.soat.rpartition("-")
+            numero = numero or numero_actual or self.instance.soat
+            aseguradora = aseguradora or aseguradora_actual
         if numero and aseguradora:
             clave = f"{numero}-{aseguradora}"
-            if self.instance is None:
+            if clave != getattr(self.instance, "soat", None):
                 if Soat.objects.filter(soat=clave).exists():
                     raise Conflicto("Ya existe una póliza con ese número y aseguradora.")
                 datos["soat"] = clave
-            elif clave != self.instance.soat:
-                raise serializers.ValidationError({"numero": ["El número y la aseguradora no se pueden cambiar."]})
         elif self.instance is None:
             raise serializers.ValidationError("Indique el número y la aseguradora.")
         inicio = datos.get("fecha_soat") or fecha_segura(getattr(self.instance, "fecha_soat", None))
@@ -280,3 +318,11 @@ class SoatEscrituraSerializer(SerializerEstricto):
                 {"fecha_venc_soat": ["El vencimiento debe ser posterior a la fecha del SOAT."]}
             )
         return datos
+
+    def update(self, instancia: Soat, datos: dict[str, Any]) -> Soat:
+        nueva = datos.pop("soat", instancia.soat)
+        with transaction.atomic():
+            if nueva != instancia.soat:
+                instancia = cambiar_llave(instancia, nueva)
+            soat: Soat = super().update(instancia, datos)
+        return soat

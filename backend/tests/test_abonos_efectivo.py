@@ -123,6 +123,7 @@ class TestPorMoto:
         [
             [],
             [{"placa": "QWE45R", "valor": 0}],
+            [{"placa": "QWE45R", "valor": -5000}],
             [{"placa": "QWE45R", "valor": 1}, {"placa": "QWE45R", "valor": 1}],
             [{"placa": "ABC12D", "valor": 1}],
             [{"placa": "QWE45R", "valor": 1, "extra": 1}],

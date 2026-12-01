@@ -1,5 +1,6 @@
 """Base de ViewSets: idempotencia, auditoría y respuestas sin exportación."""
 
+import contextlib
 import hashlib
 import json
 from datetime import timedelta
@@ -20,11 +21,18 @@ from apps.comun.models import ClaveIdempotencia, RegistroAuditoria
 
 
 def vista_salud(request: HttpRequest) -> JsonResponse:
-    """Comprobación de salud para Docker / balanceador."""
+    """Comprobación de salud para Docker y el observador: consulta la base de verdad (SELECT 1).
+
+    Si la conexión murió (p. ej. la base se reinició), responde 503 y la cierra para que la siguiente sea nueva.
+    """
     try:
         connection.ensure_connection()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
         return JsonResponse({"estado": "ok", "bd": "conectada"}, status=200)
     except Exception as e:
+        with contextlib.suppress(Exception):
+            connection.close()
         return JsonResponse({"estado": "error", "detalle": str(e)}, status=503)
 
 
@@ -173,5 +181,9 @@ class BaseViewSet(
         modelo = serializer.Meta.model  # type: ignore[attr-defined]
         if "actualizado_en" in {f.name for f in modelo._meta.get_fields()}:
             extra.update(actualizado_en=timezone.now(), actualizado_por=_nombre_usuario(self.request))
+        clave_anterior = serializer.instance.pk if serializer.instance is not None else None
         instancia = serializer.save(**extra)
-        auditar(self.request, "actualizar", instancia, serializer.validated_data)
+        cambios = dict(serializer.validated_data)
+        if clave_anterior is not None and instancia.pk != clave_anterior:
+            cambios["clave_anterior"] = clave_anterior  # se corrigió el número (la llave) del registro
+        auditar(self.request, "actualizar", instancia, cambios)

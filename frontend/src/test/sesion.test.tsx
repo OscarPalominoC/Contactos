@@ -275,6 +275,25 @@ describe("sesión y rutas protegidas", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo conectar con el servidor");
   });
 
+  it("al renovar la sesión recarga los permisos (si le cambiaron el rol, deja de ver lo que ya no puede)", async () => {
+    api.post.mockResolvedValue({ data: { access: "t1", expira_en: 300 } });
+    api.get.mockResolvedValueOnce({ data: YO_ADMIN }).mockResolvedValue({ data: { ...YO_ADMIN, rol: "usuario", permisos: ["abonos.view_abono"] } });
+    function Permiso() {
+      const { puede } = useSesion();
+      return <p>{puede("cuentas.view_usuario") ? "ve usuarios" : "no ve usuarios"}</p>;
+    }
+    renderizarConSesion(<Permiso />);
+    await screen.findByText("ve usuarios");
+    const ahora = Date.now();
+    const reloj = vi.spyOn(Date, "now").mockReturnValue(ahora + 120_000);
+    try {
+      window.dispatchEvent(new Event("focus"));
+      expect(await screen.findByText("no ve usuarios")).toBeInTheDocument();
+    } finally {
+      reloj.mockRestore();
+    }
+  });
+
   it("recargar no cierra la sesión ante un error de red", async () => {
     api.post.mockResolvedValueOnce({ data: { access: "t1", expira_en: 300 } });
     api.get

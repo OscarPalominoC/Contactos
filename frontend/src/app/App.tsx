@@ -8,6 +8,7 @@ import { PaginaFichaContacto } from "../features/contactos/PaginaFichaContacto";
 import { PaginaCambioClave } from "../features/auth/PaginaCambioClave";
 import { PaginaInformeAbonos } from "../features/abonos/PaginaInformeAbonos";
 import { PaginaReciboAbono } from "../features/abonos/PaginaReciboAbono";
+import { PaginaSaldoCliente } from "../features/abonos/PaginaSaldoCliente";
 import { PaginaLogin } from "../features/auth/PaginaLogin";
 import { PaginaMiCuenta } from "../features/auth/PaginaMiCuenta";
 import { PaginaLlamadas } from "../features/llamadas/PaginaLlamadas";
@@ -80,6 +81,7 @@ const hijas: RouteObject[] = [
       { path: "/usuarios", element: protegida(<PaginaUsuarios />, "cuentas.view_usuario") },
       { path: "/abonos/:consecutivo/recibo", element: protegida(<PaginaReciboAbono />, "abonos.view_abono") },
       { path: "/abonos/informe", element: protegida(<PaginaInformeAbonos />, "abonos.ver_informe_abonos") },
+      { path: "/abonos/saldo/:nip", element: protegida(<PaginaSaldoCliente />, "abonos.ver_saldo_cliente") },
       { path: "/sarlaft", element: protegida(<PaginaSarlaft />, "contactos.exportar_sarlaft") },
       { path: "/mi-cuenta", element: <PaginaMiCuenta /> },
     ],

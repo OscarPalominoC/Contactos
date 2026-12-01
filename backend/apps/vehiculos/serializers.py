@@ -67,7 +67,7 @@ class LineaEscrituraSerializer(SerializerEstricto):
 
 
 class MotoSerializer(FechasSegurasMixin, serializers.ModelSerializer):  # type: ignore[type-arg]
-    nip_contacto = serializers.CharField(source="contacto_id", read_only=True)
+    nip_contacto = serializers.CharField(source="contacto_id", read_only=True, allow_null=True)
     nombre_contacto = serializers.CharField(source="contacto.nombre", read_only=True, default=None, allow_null=True)
 
     class Meta:

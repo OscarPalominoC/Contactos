@@ -19,6 +19,18 @@ const AUD = { creado_en: null, actualizado_en: null, creado_por: "", actualizado
 const BASE = { estado: "no_realizada", estado_nombre: "No realizada", observacion: "", usuario: "", num_llamadas: 1, intentos: "", ...AUD };
 const PLACA = { id: "ABC12D.2026-11-08", fecha: "2026-11-08", placa: "ABC12D", motivo_llamada: "rtmyg", ...BASE };
 const CUMPLE = { id: 7, fecha: "2026-11-07T10:00:00-05:00", nip: CONTACTO.nip, motivo_llamada: "cumpleanos", ...BASE };
+const CUMPLE_POR_LLAMAR = "/llamadas-cumpleanos/por-llamar";
+const CUMPLE_PENDIENTE = {
+  nip: CONTACTO.nip,
+  nombre: CONTACTO.nombre,
+  celular: CONTACTO.celular,
+  dia_nac: 15,
+  mes_nac: 5,
+  llamada_id: null,
+  estado: "sin_llamar",
+  num_llamadas: 0,
+  observacion: "",
+};
 const POR_LLAMAR = {
   placa: "ABC12D",
   fecha: "2026-11-20",
@@ -35,6 +47,7 @@ const RECURSO = { cumpleanos: "/llamadas-cumpleanos", rtm: "/llamadas-rtm", soat
 beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset();
   api.get.mockImplementation(async (ruta: string) => {
+    if (ruta === "/llamadas-cumpleanos/por-llamar") return { data: paginado([CUMPLE_PENDIENTE]) };
     if (ruta.endsWith("/por-llamar")) return { data: paginado([POR_LLAMAR]) };
     if (ruta.startsWith("/llamadas-cumpleanos")) return { data: paginado([CUMPLE]) };
     if (ruta.startsWith("/contactos")) return { data: paginado([CONTACTO]) };
@@ -166,7 +179,8 @@ describe("Llamadas: cumpleaños por periodo y nombre con enlace a la ficha", () 
     renderizar(<PaginaLlamadas />, { ruta: "/llamadas?pestana=cumpleanos" });
     await screen.findByRole("region", { name: "Cumpleaños del periodo" });
     await waitFor(() =>
-      expect(ultimosParametros("/contactos")).toMatchObject({ "filter[contactar_cumpleanos]": "true", "filter[estado]": "habilitado" }),
+      // El servidor aplica el consentimiento y el estado del contacto; la pantalla solo envía el periodo.
+      expect(ultimosParametros(CUMPLE_POR_LLAMAR)).toMatchObject({ "filter[desde]": hoyBogota(), "filter[hasta]": hoyBogota() }),
     );
   });
 
@@ -174,7 +188,7 @@ describe("Llamadas: cumpleaños por periodo y nombre con enlace a la ficha", () 
     renderizar(<PaginaLlamadas />, { ruta: "/llamadas?pestana=cumpleanos" });
     const tarjeta = await screen.findByRole("region", { name: "Cumpleaños del periodo" });
     const hoy = hoyBogota();
-    await waitFor(() => expect(ultimosParametros("/contactos")).toMatchObject({ "filter[cumple_desde]": hoy, "filter[cumple_hasta]": hoy }));
+    await waitFor(() => expect(ultimosParametros(CUMPLE_POR_LLAMAR)).toMatchObject({ "filter[desde]": hoy, "filter[hasta]": hoy }));
     expect(within(tarjeta).getByRole("group", { name: "Periodo de cumpleaños" })).toBeInTheDocument();
     expect(within(tarjeta).getByRole("button", { name: /^Cumpleaños desde/ })).toBeInTheDocument();
     expect(within(tarjeta).getByRole("button", { name: /^Cumpleaños hasta/ })).toBeInTheDocument();
@@ -196,7 +210,7 @@ describe("Llamadas: cumpleaños por periodo y nombre con enlace a la ficha", () 
     await userEvent.selectOptions(screen.getByLabelText("Año"), String(otro.ano));
     await userEvent.selectOptions(screen.getByLabelText("Mes"), String(otro.mes));
     await userEvent.click(screen.getByRole("button", { name: new RegExp(`^15 de .* de ${otro.ano}$`) }));
-    await waitFor(() => expect(ultimosParametros("/contactos")).toMatchObject({ "filter[cumple_desde]": iso, "filter[cumple_hasta]": iso }));
+    await waitFor(() => expect(ultimosParametros(CUMPLE_POR_LLAMAR)).toMatchObject({ "filter[desde]": iso, "filter[hasta]": iso }));
   });
 
   it("en pendientes de RTM el 'Vence desde' deja ir a meses posteriores al 'Vence hasta'", async () => {
@@ -212,7 +226,7 @@ describe("Llamadas: cumpleaños por periodo y nombre con enlace a la ficha", () 
     const tarjeta = await screen.findByRole("region", { name: "Cumpleaños del periodo" });
     await userEvent.click(within(tarjeta).getByRole("button", { name: "Limpiar fechas" }));
     const hoy = hoyBogota();
-    await waitFor(() => expect(ultimosParametros("/contactos")).toMatchObject({ "filter[cumple_desde]": hoy, "filter[cumple_hasta]": hoy }));
+    await waitFor(() => expect(ultimosParametros(CUMPLE_POR_LLAMAR)).toMatchObject({ "filter[desde]": hoy, "filter[hasta]": hoy }));
   });
 
   it("por defecto lista a todos los clientes, sin filtro de fidelidad", async () => {
@@ -220,8 +234,8 @@ describe("Llamadas: cumpleaños por periodo y nombre con enlace a la ficha", () 
     const tarjeta = await screen.findByRole("region", { name: "Cumpleaños del periodo" });
     const fieles = within(tarjeta).getByLabelText("Clientes fieles");
     expect(fieles).toHaveValue("");
-    await waitFor(() => expect(ultimosParametros("/contactos")).toMatchObject({ "filter[cumple_desde]": hoyBogota() }));
-    expect(ultimosParametros("/contactos")).not.toHaveProperty("filter[fiel_anos]");
+    await waitFor(() => expect(ultimosParametros(CUMPLE_POR_LLAMAR)).toMatchObject({ "filter[desde]": hoyBogota() }));
+    expect(ultimosParametros(CUMPLE_POR_LLAMAR)).not.toHaveProperty("filter[fiel_anos]");
   });
 
   it("el desplegable de clientes fieles ofrece de 1 a 5 años y filtra por compras recientes", async () => {
@@ -231,9 +245,9 @@ describe("Llamadas: cumpleaños por periodo y nombre con enlace a la ficha", () 
     const opciones = within(fieles).getAllByRole("option").map((o) => o.textContent);
     expect(opciones).toEqual(["Todos los clientes", "Último año", "Últimos 2 años", "Últimos 3 años", "Últimos 4 años", "Últimos 5 años"]);
     await userEvent.selectOptions(fieles, "Últimos 3 años");
-    await waitFor(() => expect(ultimosParametros("/contactos")).toMatchObject({ "filter[fiel_anos]": "3", "filter[cumple_desde]": hoyBogota() }));
+    await waitFor(() => expect(ultimosParametros(CUMPLE_POR_LLAMAR)).toMatchObject({ "filter[fiel_anos]": "3", "filter[desde]": hoyBogota() }));
     await userEvent.selectOptions(fieles, "Todos los clientes");
-    await waitFor(() => expect(ultimosParametros("/contactos")).not.toHaveProperty("filter[fiel_anos]"));
+    await waitFor(() => expect(ultimosParametros(CUMPLE_POR_LLAMAR)).not.toHaveProperty("filter[fiel_anos]"));
   });
 
   it("el historial de cumpleaños muestra el nombre como enlace y no la cédula", async () => {

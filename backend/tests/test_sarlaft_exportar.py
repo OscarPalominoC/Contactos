@@ -15,7 +15,7 @@ from apps.contactos.models import Contacto
 from apps.contactos.sarlaft import PLANTILLA, contactos_del_periodo, generar_planilla
 from apps.revisiones.models import Revision
 from apps.vehiculos.models import Moto
-from tests.conftest import SARLAFT_MINIMO, ClienteApi
+from tests.conftest import SARLAFT_MINIMO, ClienteApi, crear_usuario
 
 NOVIEMBRE = {"desde": "2026-11-01", "hasta": "2026-11-30"}
 
@@ -143,6 +143,14 @@ class TestApi:
         assert api_admin.get("/api/v1/contactos/sarlaft/exportar", parametros).status_code == 422
         assert api_admin.get("/api/v1/contactos/sarlaft/revision", parametros).status_code == 422
 
-    def test_solo_administrador(self, api_usuario: ClienteApi, escenario: dict[str, Any]) -> None:
-        assert api_usuario.get("/api/v1/contactos/sarlaft/exportar", NOVIEMBRE).status_code == 403
-        assert api_usuario.get("/api/v1/contactos/sarlaft/revision", NOVIEMBRE).status_code == 403
+    def test_el_usuario_revisa_y_exporta(self, api_usuario: ClienteApi, escenario: dict[str, Any]) -> None:
+        """Si el administrador no está, el usuario también lo hace (aprobado el 2026-11-30); queda auditado."""
+        assert api_usuario.get("/api/v1/contactos/sarlaft/revision", NOVIEMBRE).status_code == 200
+        assert api_usuario.get("/api/v1/contactos/sarlaft/exportar", NOVIEMBRE).status_code == 200
+        assert RegistroAuditoria.objects.filter(accion="exportar", usuario="900002").exists()
+
+    @pytest.mark.parametrize("rol", ["ingeniero", "tecnico"])
+    def test_los_demas_roles_no(self, api: ClienteApi, grupos: None, escenario: dict[str, Any], rol: str) -> None:
+        api.force_authenticate(crear_usuario("850001", rol))
+        assert api.get("/api/v1/contactos/sarlaft/exportar", NOVIEMBRE).status_code == 403
+        assert api.get("/api/v1/contactos/sarlaft/revision", NOVIEMBRE).status_code == 403

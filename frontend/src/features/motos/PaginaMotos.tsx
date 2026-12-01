@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ClipboardCheck, Loader2, Pencil, Plus, Search, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Loader2, Pencil, Plus, Search, ShieldCheck, Unlink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -18,8 +18,10 @@ import { obtener } from "../../services/recursos";
 import { useLista } from "../../utils/consultas";
 import { formatearDocumento, formatearFecha, formatearFechaHora, formatearTelefono } from "../../utils/formatters";
 import { MINIMO_BUSQUEDA, useRetardo, useTitulo } from "../../utils/hooks";
+import { useAccionesDocumentos } from "../revisiones/AccionesDocumentos";
 import { FormularioRevision } from "../revisiones/FormularioRevision";
 import { FormularioSoat } from "../soat/FormularioSoat";
+import { DialogoDesasociar, SIN_PROPIETARIO } from "./DialogoDesasociar";
 import { FormularioMotoDialogo } from "./FormularioMoto";
 
 export function PaginaMotos() {
@@ -113,11 +115,13 @@ export function PaginaDetalleMoto() {
   const [editando, setEditando] = useState(false);
   const [nuevaRtm, setNuevaRtm] = useState(false);
   const [nuevoSoat, setNuevoSoat] = useState(false);
+  const [desasociando, setDesasociando] = useState(false);
   useTitulo(`Moto ${placa}`);
   const moto = useQuery({ queryKey: ["motos", placa], queryFn: ({ signal }) => obtener(`/motos/${placa}`, motoSchema, signal) });
   const revisiones = useLista("revisiones", revisionSchema, { placa }, 10);
   const soats = useLista("soats", soatSchema, { placa }, 10);
   const llamadasRtm = useLista("llamadas-rtm", llamadaPlacaSchema, { placa }, 10);
+  const { accionesRtm, accionesSoat, dialogos } = useAccionesDocumentos();
 
   if (moto.isPending) {
     return (
@@ -149,6 +153,11 @@ export function PaginaDetalleMoto() {
                 Agregar SOAT
               </Boton>
             )}
+            {puede("vehiculos.change_moto") && datos.nip_contacto && (
+              <Boton variante="secundario" onClick={() => setDesasociando(true)} icono={<Unlink aria-hidden="true" size={18} />}>
+                Desasociar propietario
+              </Boton>
+            )}
             {puede("vehiculos.change_moto") && (
               <Boton onClick={() => setEditando(true)} icono={<Pencil aria-hidden="true" size={18} />}>
                 Editar moto
@@ -168,7 +177,7 @@ export function PaginaDetalleMoto() {
                     {datos.propietario.nombre}
                   </Link>
                 ) : (
-                  `${formatearDocumento(datos.nip_contacto)} (sin contacto registrado)`
+                  datos.nip_contacto ? `${formatearDocumento(datos.nip_contacto)} (sin contacto registrado)` : SIN_PROPIETARIO
                 ),
               },
               { termino: "Celular", valor: formatearTelefono(datos.propietario?.celular) },
@@ -186,6 +195,7 @@ export function PaginaDetalleMoto() {
               { clave: "f", titulo: "Fecha", celda: (r) => formatearFecha(r.fecha_certificado) },
               { clave: "v", titulo: "Vence", celda: (r) => formatearFecha(r.fecha_venc_certificado) },
               { clave: "e", titulo: "Estado", celda: (r) => <InsigniaDocumento estado={r.estado_actual} /> },
+              { clave: "a", titulo: "Acciones", celda: accionesRtm },
             ]}
             datos={revisiones.data}
             cargando={revisiones.isFetching}
@@ -203,6 +213,7 @@ export function PaginaDetalleMoto() {
               { clave: "f", titulo: "Fecha", celda: (s) => formatearFecha(s.fecha_soat) },
               { clave: "v", titulo: "Vence", celda: (s) => formatearFecha(s.fecha_venc_soat) },
               { clave: "e", titulo: "Estado", celda: (s) => <InsigniaDocumento estado={s.estado_actual} /> },
+              { clave: "a", titulo: "Acciones", celda: accionesSoat },
             ]}
             datos={soats.data}
             cargando={soats.isFetching}
@@ -233,6 +244,11 @@ export function PaginaDetalleMoto() {
       <FormularioMotoDialogo moto={editando ? datos : undefined} alCerrar={() => setEditando(false)} />
       <FormularioRevision revision={nuevaRtm ? null : undefined} placaFija={datos.placa} alCerrar={() => setNuevaRtm(false)} />
       <FormularioSoat soat={nuevoSoat ? null : undefined} placaFija={datos.placa} alCerrar={() => setNuevoSoat(false)} />
+      {dialogos}
+      <DialogoDesasociar
+        moto={desasociando ? { placa: datos.placa, propietario: datos.propietario?.nombre ?? datos.nip_contacto ?? "" } : null}
+        alCerrar={() => setDesasociando(false)}
+      />
     </>
   );
 }

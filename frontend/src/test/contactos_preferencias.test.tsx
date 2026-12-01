@@ -2,7 +2,10 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Route, Routes } from "react-router-dom";
+
 import { PaginaContactos } from "../features/contactos/PaginaContactos";
+import { PaginaFichaContacto } from "../features/contactos/PaginaFichaContacto";
 import { contactoSchema } from "../services/esquemas";
 import { CONTACTO, llenarSarlaft, OPCIONES_SARLAFT, paginado, renderizar, YO_ADMIN } from "./utilidades";
 
@@ -20,9 +23,15 @@ const FEBRERO_31 = { ...CONTACTO, nip: "3000000003", nombre: "FEBRERO TREINTA", 
 
 beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset();
-  api.get.mockImplementation(async (ruta: string) => ({
-    data: ruta === "/contactos/sarlaft/opciones" ? OPCIONES_SARLAFT : paginado([CONTACTO, SIN_SOAT, FEBRERO_31]),
-  }));
+  api.get.mockImplementation(async (ruta: string) => {
+    if (ruta === "/contactos/sarlaft/opciones") return { data: OPCIONES_SARLAFT };
+    const ficha = /^\/contactos\/(.+)\/ficha$/.exec(ruta);
+    if (ficha) {
+      const contacto = [CONTACTO, SIN_SOAT, FEBRERO_31].find((c) => c.nip === ficha[1]);
+      return { data: { contacto, motos: [], revisiones: [], soats: [], llamadas_cumpleanos: [], llamadas_rtm: [], llamadas_soat: [] } };
+    }
+    return { data: paginado([CONTACTO, SIN_SOAT, FEBRERO_31]) };
+  });
   api.patch.mockImplementation(async (_ruta: string, cuerpo: Record<string, unknown>) => ({ data: { ...CONTACTO, ...cuerpo } }));
   api.post.mockImplementation(async (_ruta: string, cuerpo: Record<string, unknown>) => ({ data: { ...CONTACTO, ...cuerpo } }));
 });
@@ -35,6 +44,15 @@ function ultimoCuerpo(metodo: typeof api.patch): Record<string, unknown> {
 async function renderizarConBusqueda() {
   renderizar(<PaginaContactos />);
   await userEvent.type(screen.getByLabelText("Buscar por documento, nombre o placa"), "cliente");
+}
+
+function renderizarFicha(nip: string) {
+  renderizar(
+    <Routes>
+      <Route path="/contactos/:nip" element={<PaginaFichaContacto />} />
+    </Routes>,
+    { ruta: `/contactos/${nip}` },
+  );
 }
 
 async function editar(nombre: string) {
@@ -76,10 +94,20 @@ describe("Contactos: preferencias de contacto", () => {
     expect(items.map((i) => i.textContent)).toEqual(["Cumpleaños: autorizado", "SOAT: no autorizado", "RTM: autorizado"]);
   });
 
-  it("el checkbox maestro alterna los tres canales a la vez", async () => {
+  it("editar el contacto ya no muestra las preferencias ni las envía", async () => {
     await renderizarConBusqueda();
     const dialogo = await editar("CLIENTE DE PRUEBA");
-    const grupo = within(dialogo).getByRole("group", { name: "Preferencias de contacto" });
+    expect(within(dialogo).queryByRole("group", { name: "Preferencias de contacto" })).toBeNull();
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalled());
+    expect(Object.keys(ultimoCuerpo(api.patch)).filter((k) => k.startsWith("contactar_"))).toEqual([]);
+  });
+
+  it("en la ficha, el checkbox maestro alterna los tres canales y se guardan aparte", async () => {
+    renderizarFicha(CONTACTO.nip);
+    const grupo = await screen.findByRole("group", { name: "Preferencias de contacto" });
+    const guardar = within(grupo).getByRole("button", { name: "Guardar preferencias" });
+    expect(guardar).toBeDisabled();
     const maestro = within(grupo).getByRole("checkbox", { name: "Seleccionar todos los canales" });
     const individuales = ["Cumpleaños", "SOAT", "RTM"].map((n) => within(grupo).getByRole("checkbox", { name: n }));
     expect(maestro).toBeChecked();
@@ -98,9 +126,17 @@ describe("Contactos: preferencias de contacto", () => {
     expect((maestro as HTMLInputElement).indeterminate).toBe(false);
 
     await userEvent.click(individuales[2] as HTMLElement);
-    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
+    await userEvent.click(guardar);
     await waitFor(() => expect(api.patch).toHaveBeenCalled());
-    expect(ultimoCuerpo(api.patch)).toMatchObject({ contactar_cumpleanos: true, contactar_soat: true, contactar_rtm: false });
+    expect(api.patch.mock.calls.at(-1)?.[0]).toBe(`/contactos/${CONTACTO.nip}`);
+    expect(ultimoCuerpo(api.patch)).toEqual({ contactar_cumpleanos: true, contactar_soat: true, contactar_rtm: false });
+  });
+
+  it("en la ficha, el canal de cumpleaños se bloquea si la fecha no existe", async () => {
+    renderizarFicha(FEBRERO_31.nip);
+    const grupo = await screen.findByRole("group", { name: "Preferencias de contacto" });
+    expect(within(grupo).getByRole("checkbox", { name: "Cumpleaños" })).toBeDisabled();
+    expect(grupo).toHaveTextContent("Corrija primero la fecha de cumpleaños");
   });
 
   it("un contacto nuevo acepta los tres canales por defecto", async () => {
@@ -130,15 +166,12 @@ describe("Contactos: preferencias de contacto", () => {
     expect(ultimoCuerpo(api.patch)).toMatchObject({ dia_nac: 20, mes_nac: 6 });
   });
 
-  it("alerta un cumpleaños inexistente (31 de febrero) y permite rectificarlo y reactivar el canal", async () => {
+  it("alerta un cumpleaños inexistente (31 de febrero) y permite rectificarlo", async () => {
     await renderizarConBusqueda();
     const dialogo = await editar("FEBRERO TREINTA");
     expect(within(dialogo).getByRole("alert")).toHaveTextContent(/31 de febrero/);
     const campo = within(dialogo).getByRole("button", { name: /Fecha de cumpleaños/ });
     expect(campo).toHaveTextContent("Seleccione día y mes");
-    const cumple = within(dialogo).getByRole("checkbox", { name: "Cumpleaños" });
-    expect(cumple).not.toBeChecked();
-    expect(cumple).toBeDisabled();
 
     await userEvent.click(campo);
     while (!within(dialogo).queryByRole("grid", { name: "Febrero" })) {
@@ -148,11 +181,10 @@ describe("Contactos: preferencias de contacto", () => {
       await userEvent.click(actual === "Enero" ? siguiente : anterior);
     }
     await userEvent.click(within(dialogo).getByRole("button", { name: "28 de febrero" }));
-    expect(cumple).toBeEnabled();
-    await userEvent.click(cumple);
     await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(api.patch).toHaveBeenCalled());
-    expect(ultimoCuerpo(api.patch)).toMatchObject({ dia_nac: 28, mes_nac: 2, contactar_cumpleanos: true });
+    expect(ultimoCuerpo(api.patch)).toMatchObject({ dia_nac: 28, mes_nac: 2 });
+    expect(ultimoCuerpo(api.patch)).not.toHaveProperty("contactar_cumpleanos");
   });
 
   it("guardar sin rectificar envía el cumpleaños vacío y el canal apagado", async () => {
