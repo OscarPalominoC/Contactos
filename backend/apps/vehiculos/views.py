@@ -2,12 +2,18 @@
 
 from typing import Any
 
+from django.db import transaction
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins
+from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.comun.vistas import BaseViewSet, auditar
+from apps.comun.excepciones import Conflicto
+from apps.comun.vistas import BaseViewSet, _nombre_usuario, auditar
+from apps.contactos.models import Contacto
+from apps.revisiones.models import Revision
 from apps.vehiculos.filtros import FiltroLineas, FiltroMarcas, FiltroMotos
 from apps.vehiculos.models import Linea, Marca, Moto
 from apps.vehiculos.serializers import (
@@ -37,6 +43,36 @@ class MotoViewSet(BaseViewSet):
         if self.action == "retrieve":
             return MotoDetalleSerializer
         return super().get_serializer_class()
+
+    acciones_de_edicion = ("desasociar",)
+
+    @extend_schema(
+        summary="Desasociar la moto de su propietario (la vendió)",
+        description=(
+            "La moto queda con «propietario por definir». Sus RTM anteriores quedan a nombre del vendedor como quien "
+            "las trajo (el SARLAFT de esos períodos no cambia) y la auditoría guarda el propietario anterior."
+        ),
+        request=None,
+        responses={200: MotoSerializer},
+    )
+    @action(detail=True, methods=["post"])
+    def desasociar(self, request: Request, placa: str | None = None) -> Response:
+        guardada = self._respuesta_guardada()
+        if guardada is not None:
+            return guardada
+        with transaction.atomic():
+            moto: Moto = Moto.objects.select_for_update().get(pk=self.get_object().pk)
+            if moto.contacto_id is None:
+                raise Conflicto("La moto ya tiene propietario por definir.")
+            anterior = moto.contacto_id
+            nombre = Contacto.objects.filter(nip=anterior).values_list("nombre", flat=True).first() or ""
+            Revision.objects.filter(moto_id=moto.placa, presentante__isnull=True).update(presentante_id=anterior)
+            moto.contacto = None
+            moto.actualizado_en = timezone.now()
+            moto.actualizado_por = _nombre_usuario(request)
+            moto.save(update_fields=["contacto", "actualizado_en", "actualizado_por"])
+            auditar(request, "desasociar", moto, {"propietario_anterior": anterior, "nombre_anterior": nombre})
+        return Response(MotoSerializer(moto).data)
 
 
 class CatalogoViewSet(mixins.DestroyModelMixin, BaseViewSet):

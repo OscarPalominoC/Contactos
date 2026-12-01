@@ -1,13 +1,13 @@
-"""Llamadas por hacer calculadas desde los vencimientos (RTM y SOAT), propietario visible y búsqueda."""
+"""Llamadas por hacer: vencimientos (RTM y SOAT) y cumpleaños; solo una llamada realizada las saca de pendientes."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import pytest
 from django.utils import timezone
 
 from apps.contactos.models import Contacto
-from apps.llamadas.models import LlamadaRtm, LlamadaSoat
+from apps.llamadas.models import LlamadaCumpleanos, LlamadaRtm, LlamadaSoat
 from apps.revisiones.models import Revision, Soat
 from apps.vehiculos.models import Moto
 from tests.conftest import ClienteApi
@@ -152,6 +152,98 @@ class TestSoatPorLlamar:
             motivo_llamada="soat",
         )
         assert por_llamar(api_usuario, "llamadas-soat") == []
+
+
+ESTADOS_SIN_EXITO = ["no_realizada", "realizada_sin_exito", "ocupada", "sin_estado"]
+
+
+@pytest.mark.django_db
+class TestSoloRealizadaSaleDePendientes:
+    @pytest.mark.parametrize("estado", ESTADOS_SIN_EXITO)
+    def test_rtm_sigue_pendiente(self, api_usuario: ClienteApi, estado: str) -> None:
+        moto("AAA11A", duenio("1"))
+        rtm("AAA11A", HOY + timedelta(days=2))
+        LlamadaRtm.objects.create(
+            id=f"AAA11A.{HOY + timedelta(days=2)}", moto_id="AAA11A", fecha=HOY + timedelta(days=2), estado=estado
+        )
+        assert [f["estado"] for f in por_llamar(api_usuario, "llamadas-rtm")] == [estado]
+
+    @pytest.mark.parametrize("estado", ESTADOS_SIN_EXITO)
+    def test_soat_sigue_pendiente(self, api_usuario: ClienteApi, estado: str) -> None:
+        moto("AAA11A", duenio("1"))
+        soat("AAA11A", HOY + timedelta(days=4))
+        LlamadaSoat.objects.create(
+            id=f"AAA11A.{HOY + timedelta(days=4)}", moto_id="AAA11A", fecha=HOY + timedelta(days=4), estado=estado
+        )
+        assert [f["estado"] for f in por_llamar(api_usuario, "llamadas-soat")] == [estado]
+
+
+def cumpleanero(nip: str, dia: date, **extra: Any) -> Contacto:
+    return duenio(nip, dia_nac=dia.day, mes_nac=dia.month, estado="habilitado", **extra)
+
+
+def llamada_cumple(nip: str, cuando: date, estado: str = "realizada", **extra: Any) -> LlamadaCumpleanos:
+    fecha = datetime(cuando.year, cuando.month, cuando.day, 10, 0, tzinfo=timezone.get_current_timezone())
+    return LlamadaCumpleanos.objects.create(contacto_id=nip, fecha=fecha, estado=estado, **extra)
+
+
+@pytest.mark.django_db
+class TestCumpleanosPorLlamar:
+    def test_lista_los_cumpleanos_del_periodo_sin_llamar(self, api_usuario: ClienteApi) -> None:
+        cumpleanero("1", HOY)
+        cumpleanero("2", HOY + timedelta(days=1))
+        cumpleanero("3", HOY, contactar_cumpleanos=False)
+        filas = por_llamar(api_usuario, "llamadas-cumpleanos", desde=str(HOY), hasta=str(HOY))
+        assert [(f["nip"], f["estado"], f["dia_nac"], f["mes_nac"]) for f in filas] == [("1", "sin_llamar", 15, 11)]
+        assert filas[0]["nombre"] == "DUEÑO 1"
+        assert filas[0]["celular"] == "3001234567"
+
+    def test_la_llamada_realizada_lo_saca(self, api_usuario: ClienteApi) -> None:
+        cumpleanero("1", HOY)
+        llamada_cumple("1", HOY)
+        assert por_llamar(api_usuario, "llamadas-cumpleanos", desde=str(HOY), hasta=str(HOY)) == []
+
+    @pytest.mark.parametrize("estado", ESTADOS_SIN_EXITO)
+    def test_sin_exito_sigue_pendiente_al_final(self, api_usuario: ClienteApi, estado: str) -> None:
+        cumpleanero("1", HOY)
+        cumpleanero("2", HOY)
+        llamada = llamada_cumple("1", HOY, estado=estado, num_llamadas=2, observacion="NO CONTESTA")
+        filas = por_llamar(api_usuario, "llamadas-cumpleanos", desde=str(HOY), hasta=str(HOY))
+        assert [f["nip"] for f in filas] == ["2", "1"]
+        assert (filas[1]["llamada_id"], filas[1]["estado"], filas[1]["num_llamadas"]) == (llamada.pk, estado, 2)
+        assert filas[1]["observacion"] == "NO CONTESTA"
+
+    def test_la_llamada_del_ano_pasado_no_cuenta(self, api_usuario: ClienteApi) -> None:
+        cumpleanero("1", HOY)
+        llamada_cumple("1", HOY - timedelta(days=365))
+        filas = por_llamar(api_usuario, "llamadas-cumpleanos", desde=str(HOY), hasta=str(HOY))
+        assert [(f["nip"], f["estado"]) for f in filas] == [("1", "sin_llamar")]
+
+    def test_llamada_hecha_dias_antes_del_periodo_cuenta(self, api_usuario: ClienteApi) -> None:
+        cumpleanero("1", HOY)
+        llamada_cumple("1", HOY - timedelta(days=2))
+        assert por_llamar(api_usuario, "llamadas-cumpleanos", desde=str(HOY), hasta=str(HOY)) == []
+
+    def test_por_defecto_hoy_y_contacto_inhabilitado_fuera(self, api_usuario: ClienteApi) -> None:
+        cumpleanero("1", HOY)
+        Contacto.objects.create(
+            nip="9", nombre="INHABILITADO", dia_nac=HOY.day, mes_nac=HOY.month, estado="inhabilitado"
+        )
+        assert [f["nip"] for f in por_llamar(api_usuario, "llamadas-cumpleanos")] == ["1"]
+
+    def test_clientes_fieles(self, api_usuario: ClienteApi) -> None:
+        cumpleanero("1", HOY)
+        fiel = cumpleanero("2", HOY)
+        moto("AAA11A", fiel)
+        rtm("AAA11A", HOY + timedelta(days=200))
+        filas = por_llamar(api_usuario, "llamadas-cumpleanos", desde=str(HOY), hasta=str(HOY), fiel_anos="1")
+        assert [f["nip"] for f in filas] == ["2"]
+
+    def test_rango_invertido_es_error(self, api_usuario: ClienteApi) -> None:
+        respuesta = api_usuario.get(
+            "/api/v1/llamadas-cumpleanos/por-llamar", {"filter[desde]": "2026-12-01", "filter[hasta]": "2026-11-01"}
+        )
+        assert respuesta.status_code == 422
 
 
 @pytest.mark.django_db

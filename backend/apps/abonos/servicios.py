@@ -7,7 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from apps.abonos.models import Abono, ContadorRecibo, DetalleUsoAbono, UsoAbonos
+from apps.abonos.models import Abono, ContadorRecibo, DetalleUsoAbono, LineaAbono, UsoAbonos
 from apps.contactos.models import Contacto
 from apps.revisiones.models import Revision, Soat
 from apps.vehiculos.models import Moto
@@ -43,15 +43,18 @@ def hacer_efectivo(
     observacion: str,
     usuario: str,
 ) -> UsoAbonos:
-    """Toma el dinero de los abonos activos del cliente, del más antiguo al más nuevo.
+    """Toma el dinero de las líneas activas de los abonos del cliente, del recibo más antiguo al más nuevo.
 
-    En modo general se toma `valor` de todos sus abonos; en modo por moto, de cada placa lo que se indique.
-    Los abonos se bloquean para que dos usos simultáneos no gasten el mismo saldo. Debe llamarse dentro de `atomic`.
+    En modo general se toma `valor` de todas sus líneas; en modo por moto, de las líneas de cada placa lo que se
+    indique. Abonos y líneas se bloquean para que dos usos simultáneos no gasten el mismo saldo. Debe llamarse dentro
+    de `atomic`.
     """
+    abonos = {
+        a.pk: a
+        for a in Abono.objects.select_for_update().filter(contacto_id=contacto.nip, estado="activo", saldo__gt=0)
+    }
     activos = list(
-        Abono.objects.select_for_update()
-        .filter(contacto_id=contacto.nip, estado="activo", saldo__gt=0)
-        .order_by("consecutivo")
+        LineaAbono.objects.select_for_update().filter(abono_id__in=abonos, saldo__gt=0).order_by("abono_id", "id")
     )
     if modo == "general":
         disponible = sum(a.saldo for a in activos)
@@ -92,21 +95,27 @@ def hacer_efectivo(
         actualizado_por=usuario,
     )
     detalles: list[DetalleUsoAbono] = []
-    for abonos, pendiente in pedidos:
-        for abono in abonos:
+    tocados: dict[int, Abono] = {}
+    for lineas, pendiente in pedidos:
+        for linea in lineas:
             if pendiente == 0:
                 break
-            tomado = min(abono.saldo, pendiente)
+            tomado = min(linea.saldo, pendiente)
             pendiente -= tomado
+            linea.saldo -= tomado
+            linea.save(update_fields=["saldo"])
+            abono = abonos[linea.abono_id]
             abono.saldo -= tomado
-            abono.actualizado_en = ahora
-            abono.actualizado_por = usuario
-            if abono.saldo == 0:
-                abono.estado = "usado"
-                abono.usado_en = ahora
-                abono.usado_por = usuario
-                abono.observacion_uso = observacion
-            abono.save()
-            detalles.append(DetalleUsoAbono(uso=uso, abono=abono, valor=tomado, saldo_despues=abono.saldo))
+            tocados[abono.pk] = abono
+            detalles.append(DetalleUsoAbono(uso=uso, abono=abono, linea=linea, valor=tomado, saldo_despues=linea.saldo))
+    for abono in tocados.values():
+        abono.actualizado_en = ahora
+        abono.actualizado_por = usuario
+        if abono.saldo == 0:
+            abono.estado = "usado"
+            abono.usado_en = ahora
+            abono.usado_por = usuario
+            abono.observacion_uso = observacion
+        abono.save()
     DetalleUsoAbono.objects.bulk_create(detalles)
     return uso

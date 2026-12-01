@@ -975,3 +975,29 @@ def test_analizar_y_restaurar_validan_la_ruta_igual(api_admin: ClienteApi, tmp_p
         assert resp.status_code == 422
         mensajes.append(resp.json()["detail"])
     assert mensajes[0] == mensajes[1] == "El archivo a restaurar debe tener extensión .sql"
+
+
+def test_validar_ruta_windows_rechaza_unidad_no_montada_en_contenedor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.comun import servicios_respaldo
+
+    monkeypatch.setattr(servicios_respaldo.os, "name", "posix")
+    monkeypatch.setattr(servicios_respaldo, "RAIZ_MONTURA_LINUX", tmp_path)
+    valida, mensaje, ruta = validar_ruta_servidor(r"Q:\BACKUP_CONTACTOS")
+    assert valida is False
+    assert ruta is None
+    assert "no está montada" in mensaje
+    assert not (tmp_path / "q").exists()
+
+
+def test_obtener_unidades_disponibles_incluye_unidad_g_si_existe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.comun import servicios_respaldo
+
+    (tmp_path / "g").mkdir()
+    monkeypatch.setattr(servicios_respaldo.os, "name", "posix")
+    monkeypatch.setattr(servicios_respaldo, "RAIZ_MONTURA_LINUX", tmp_path)
+    unidades = servicios_respaldo.obtener_unidades_disponibles()
+    assert "G:\\" in unidades

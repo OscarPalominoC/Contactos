@@ -171,9 +171,7 @@ class TestRevisionesYSoat:
         }
         assert api_usuario.post("/api/v1/revisiones", malo).status_code == 422
         assert api_usuario.post("/api/v1/revisiones", {"certificado": " ", "placa": "ABC12D"}).status_code == 422
-        assert (
-            api_usuario.patch(f"/api/v1/revisiones/{revision.certificado}", {"certificado": "OTRO"}).status_code == 422
-        )
+        assert api_usuario.patch(f"/api/v1/revisiones/{revision.certificado}", {"certificado": " "}).status_code == 422
 
     def test_filtros_por_estado_calculado(
         self, api_usuario: ClienteApi, revision: Revision, moto: Moto, hoy: Any
@@ -222,7 +220,7 @@ class TestRevisionesYSoat:
         assert api_usuario.post("/api/v1/soats", malo).status_code == 422
         ruta = f"/api/v1/soats/{soat.soat}"
         assert api_usuario.patch(ruta, {"estado": "DUPLICADO"}).json()["estado_actual"] == "DUPLICADO"
-        assert api_usuario.patch(ruta, {"numero": "1", "aseguradora": "OTRA"}).status_code == 422
+        assert api_usuario.patch(ruta, {"numero": " "}).status_code == 422
         assert api_usuario.get("/api/v1/soats", {"filter[estado]": "DUPLICADO"}).json()["meta"]["page"]["total"] == 1
         assert api_usuario.post(f"{ruta}/anular").status_code == 200
 

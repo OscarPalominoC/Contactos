@@ -1,4 +1,6 @@
-"""Abonos: ahorros sueltos del cliente para pagar una RTM o un SOAT. No se editan ni se borran: se usan o se anulan.
+"""Abonos: ahorros del cliente para pagar una RTM o un SOAT. No se borran: se usan o se anulan.
+
+Un recibo puede tener varias líneas (multiabono). Solo el administrador lo edita, y solo si no se ha usado.
 
 Un abono se usa por partes: cada vez que el cliente hace efectivo una RTM o un SOAT queda un `UsoAbonos` con el
 destino (para qué se usó) y un `DetalleUsoAbono` por cada recibo del que se tomó dinero. El `saldo` del abono baja
@@ -67,6 +69,7 @@ class Abono(Auditable):
             ("anular_abono", "Puede anular abonos"),
             ("usar_abono", "Puede marcar abonos como usados"),
             ("ver_informe_abonos", "Puede ver e imprimir el informe de abonos"),
+            ("ver_saldo_cliente", "Puede ver e imprimir el saldo de abonos de un cliente"),
         ]
         constraints = [
             models.CheckConstraint(condition=models.Q(valor__gt=0), name="abono_valor_positivo"),
@@ -79,6 +82,37 @@ class Abono(Auditable):
     @property
     def valor_usado(self) -> int:
         return 0 if self.estado == "anulado" else self.valor - self.saldo
+
+
+class LineaAbono(models.Model):
+    """Una línea del recibo (multiabono): tipo, moto y valor. Cada línea tiene su saldo.
+
+    El abono guarda el total (`valor`, `saldo`) y, por compatibilidad, el tipo, la moto y la placa de la primera línea.
+    """
+
+    abono = models.ForeignKey(Abono, on_delete=models.PROTECT, related_name="lineas")
+    tipo = models.CharField(max_length=10, choices=TIPOS_ABONO)
+    moto = models.ForeignKey("vehiculos.Moto", on_delete=models.PROTECT, related_name="lineas_abono")
+    placa = models.CharField(max_length=6, db_index=True)
+    tipo_vehiculo = models.CharField("tipo de vehículo", max_length=40, blank=True, default="")
+    valor = models.PositiveIntegerField("valor (pesos)")
+    saldo = models.PositiveIntegerField("saldo (pesos)", default=0)
+
+    class Meta:
+        db_table = "abonos_linea"
+        ordering = ["id"]
+        verbose_name = "línea de abono"
+        verbose_name_plural = "líneas de abono"
+        default_permissions = ()
+        constraints = [
+            models.CheckConstraint(condition=models.Q(valor__gt=0), name="linea_abono_valor_positivo"),
+            models.CheckConstraint(
+                condition=models.Q(saldo__lte=models.F("valor")), name="linea_abono_saldo_hasta_valor"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Recibo {self.abono_id}: {self.get_tipo_display()} de {self.placa}"
 
 
 class UsoAbonos(Auditable):
@@ -120,8 +154,9 @@ class DetalleUsoAbono(models.Model):
 
     uso = models.ForeignKey(UsoAbonos, on_delete=models.PROTECT, related_name="detalles")
     abono = models.ForeignKey(Abono, on_delete=models.PROTECT, related_name="detalles_uso")
+    linea = models.ForeignKey(LineaAbono, on_delete=models.PROTECT, related_name="detalles_uso", null=True)
     valor = models.PositiveIntegerField("valor (pesos)")
-    saldo_despues = models.PositiveIntegerField("saldo del abono después del uso")
+    saldo_despues = models.PositiveIntegerField("saldo de la línea después del uso")
 
     class Meta:
         db_table = "abonos_detalle_uso"

@@ -13,12 +13,12 @@ import { EncabezadoPagina, Tarjeta } from "../../components/ui/Pagina";
 import { SelectorRangoFechas, type RangoFechas } from "../../components/ui/SelectorRangoFechas";
 import { TablaPaginada, type Columna } from "../../components/ui/TablaPaginada";
 import {
-  contactoSchema,
+  cumpleanosPorLlamarSchema,
   ESTADOS_LLAMADA,
   llamadaCumpleanosSchema,
   llamadaPlacaSchema,
   porLlamarSchema,
-  type Contacto,
+  type CumpleanosPorLlamar,
   type LlamadaCumpleanos,
   type LlamadaPlaca,
   type PorLlamar,
@@ -173,37 +173,61 @@ function Intentos({ estado, num }: { estado: string; num: number }) {
   );
 }
 
-/** Contactos cuyo cumpleaños (día y mes) cae en el periodo elegido; por defecto, hoy. Opcionalmente, solo clientes fieles. */
-function ListaCumpleanos({ alLlamar }: { alLlamar: (nip: string) => void }) {
+/**
+ * Cumpleaños del periodo (por defecto, hoy) que aún no tienen una llamada realizada; opcionalmente, solo clientes
+ * fieles. Como en RTM y SOAT, solo la llamada «realizada» los saca: los intentos sin éxito siguen, al final.
+ */
+function ListaCumpleanos({
+  puedeRegistrar,
+  alLlamar,
+  alIntentar,
+}: {
+  puedeRegistrar: boolean;
+  alLlamar: (nip: string) => void;
+  alIntentar: (fila: CumpleanosPorLlamar) => void;
+}) {
   const hoy = hoyBogota();
   const [rango, setRango] = useState<RangoFechas>({ desde: hoy, hasta: hoy });
   // Sin fechas se vuelve a «hoy»: un periodo vacío no debe listar a todos los contactos.
   const cambiarRango = (r: RangoFechas) => setRango(r.desde || r.hasta ? r : { desde: hoy, hasta: hoy });
   const [fielAnos, setFielAnos] = useState("");
-  const lista = useLista(
-    "contactos",
-    contactoSchema,
-    { cumple_desde: rango.desde, cumple_hasta: rango.hasta, estado: "habilitado", contactar_cumpleanos: "true", fiel_anos: fielAnos },
-    50,
-  );
+  const lista = useLista("llamadas-cumpleanos/por-llamar", cumpleanosPorLlamarSchema, { desde: rango.desde, hasta: rango.hasta, fiel_anos: fielAnos }, 50);
   const { reiniciarPagina } = lista;
   useEffect(() => reiniciarPagina(), [rango, fielAnos, reiniciarPagina]);
-  const columnas: Columna<Contacto>[] = [
-    { clave: "nombre", titulo: "Nombre", celda: (c) => <EnlaceContacto nip={c.nip} nombre={c.nombre} />, ordenable: "nombre" },
-    { clave: "cumpleanos", titulo: "Cumpleaños", celda: (c) => cumpleanos(c.dia_nac, c.mes_nac), ordenable: "cumpleanos" },
-    { clave: "celular", titulo: "Celular", celda: (c) => formatearTelefono(c.celular), ordenable: "celular" },
+  const columnas: Columna<CumpleanosPorLlamar>[] = [
+    { clave: "nombre", titulo: "Nombre", celda: (c) => <EnlaceContacto nip={c.nip} nombre={c.nombre} /> },
+    { clave: "cumpleanos", titulo: "Cumpleaños", celda: (c) => cumpleanos(c.dia_nac, c.mes_nac) },
+    { clave: "celular", titulo: "Celular", celda: (c) => formatearTelefono(c.celular) },
+    {
+      clave: "estado",
+      titulo: "Estado",
+      celda: (c) => (c.estado === "sin_llamar" ? <span className="insignia insignia-info">Sin llamar</span> : <InsigniaLlamada estado={c.estado} />),
+    },
+    { clave: "intentos", titulo: "Intentos", celda: (c) => <Intentos estado={c.estado} num={c.num_llamadas} /> },
+    { clave: "obs", titulo: "Observación", celda: (c) => textoObservacion(c.observacion) },
     {
       clave: "accion",
       titulo: "Acción",
-      celda: (c) => (
-        <Boton variante="texto" onClick={() => alLlamar(c.nip)} aria-label={`Registrar llamada a ${c.nombre}`} icono={<PhoneCall aria-hidden="true" size={18} />}>
-          Registrar llamada
-        </Boton>
-      ),
+      celda: (c) =>
+        !puedeRegistrar ? (
+          "—"
+        ) : c.llamada_id ? (
+          <Boton variante="texto" onClick={() => alIntentar(c)} aria-label={`Nuevo intento para ${c.nombre}`} icono={<PhoneCall aria-hidden="true" size={18} />}>
+            Nuevo intento
+          </Boton>
+        ) : (
+          <Boton variante="texto" onClick={() => alLlamar(c.nip)} aria-label={`Registrar llamada a ${c.nombre}`} icono={<PhoneCall aria-hidden="true" size={18} />}>
+            Registrar llamada
+          </Boton>
+        ),
     },
   ];
   return (
     <Tarjeta titulo="Cumpleaños del periodo">
+      <p className="texto-secundario mb-4 text-xs">
+        Cumpleaños del periodo que aún no tienen una llamada realizada (cuenta la hecha hasta 30 días antes). Solo se listan clientes
+        habilitados que autorizan este canal. Los intentos sin éxito quedan al final para reintentarlos.
+      </p>
       <div role="search" aria-label="Filtro de cumpleaños" className="mb-4 grid grid-cols-1 items-end gap-4 md:grid-cols-3">
         <SelectorRangoFechas
           desde={rango.desde}
@@ -231,8 +255,6 @@ function ListaCumpleanos({ alLlamar }: { alLlamar: (nip: string) => void }) {
         claveFila={(c) => c.nip}
         pagina={lista.pagina}
         alCambiarPagina={lista.setPagina}
-        orden={lista.orden}
-        alOrdenar={lista.setOrden}
       />
     </Tarjeta>
   );
@@ -509,7 +531,11 @@ export function PaginaLlamadas() {
         {vista === "historial" ? (
           <Historial config={config} puedeEditar={puedeEditar} alIntentar={setIntento} />
         ) : pestana === "cumpleanos" ? (
-          <ListaCumpleanos alLlamar={(nip) => setNuevo({ destino: nip })} />
+          <ListaCumpleanos
+            puedeRegistrar={puedeRegistrar}
+            alLlamar={(nip) => setNuevo({ destino: nip })}
+            alIntentar={(c) => c.llamada_id && setIntento({ id: String(c.llamada_id), titulo: c.nombre })}
+          />
         ) : (
           <ListaPorVencimiento
             config={config}

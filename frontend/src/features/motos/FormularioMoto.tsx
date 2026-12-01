@@ -123,7 +123,7 @@ export function FormularioMotoDialogo({
             linea: moto.linea,
             modelo: moto.modelo,
             cilindraje: moto.cilindraje == null ? "" : String(moto.cilindraje),
-            nip_contacto: moto.nip_contacto,
+            nip_contacto: moto.nip_contacto ?? "",
             fecha_venc_soat: moto.fecha_venc_soat ?? "",
             fecha_venc_rtmg: moto.fecha_venc_rtmg ?? "",
           }

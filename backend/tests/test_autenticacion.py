@@ -207,11 +207,15 @@ def test_yo_devuelve_permisos(api: ClienteApi, usuario_operativo: Usuario) -> No
     assert "cuentas.view_usuario" not in datos["permisos"]
 
 
-def test_login_limita_peticiones(api: ClienteApi, admin_usuario: Usuario, settings: Any) -> None:
+def test_login_limita_peticiones(api: ClienteApi, admin_usuario: Usuario, monkeypatch: Any) -> None:
+    """Fuera de local (VPS) el login admite 10 peticiones por minuto; en local no hay límite."""
+    from apps.comun.limites import LimiteAutenticacion
+    from config.validacion import proteccion_reintentos
+
+    monkeypatch.setattr(LimiteAutenticacion, "THROTTLE_RATES", proteccion_reintentos("production")[1])
     from django.core.cache import cache
 
     cache.clear()
-    settings.REST_FRAMEWORK = {**settings.REST_FRAMEWORK}
     respuestas = [iniciar(api, clave="mal-123456").status_code for _ in range(11)]
     assert respuestas[-1] == 429
     cache.clear()

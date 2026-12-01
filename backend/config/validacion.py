@@ -29,3 +29,15 @@ def validar_empresa(valor: str) -> str:
         opciones = ", ".join(EMPRESAS)
         raise environ.ImproperlyConfigured(f"EMPRESA no válida: «{valor}». Use una de: {opciones}.")
     return valor
+
+
+def proteccion_reintentos(entorno: str) -> tuple[bool, dict[str, str | None]]:
+    """Bloqueo de django-axes y límites de peticiones según el entorno.
+
+    En `local` (servidor de la empresa en la red interna) los reintentos nunca impiden entrar ni usar la app: sin
+    bloqueo por intentos fallidos y sin 429. En el VPS se conservan: 5 fallos bloquean nip + IP una hora y el login
+    admite 10 peticiones por minuto.
+    """
+    if entorno == "local":
+        return False, {"autenticacion": None, "usuario": None}
+    return True, {"autenticacion": "10/min", "usuario": "600/min"}

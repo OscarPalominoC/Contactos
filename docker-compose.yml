@@ -3,6 +3,9 @@ services:
     image: postgres:17-alpine
     container_name: check_db
     restart: unless-stopped
+    labels:
+      # El observador reinicia este contenedor si queda «unhealthy»
+      check.observador: reiniciar
     environment:
       POSTGRES_DB: check_contactos
       POSTGRES_USER: check_app
@@ -26,6 +29,8 @@ services:
       target: backend
     container_name: check_backend
     restart: unless-stopped
+    labels:
+      check.observador: reiniciar
     depends_on:
       db:
         condition: service_healthy
@@ -53,6 +58,10 @@ services:
       - check_backend_keys:/app/backend/keys
       - check_backend_logs:/app/logs
       - check_static:/app/backend/staticfiles
+      # Carpeta de respaldos. Por defecto, ./respaldos del proyecto (así sobrevive a recrear el contenedor).
+      # Para guardarlos en otra unidad, en .env: RESPALDOS_ORIGEN=D:/ y RESPALDOS_DESTINO=/mnt/d; en la app se
+      # usa entonces una ruta como D:\Respaldos. Después: docker compose up -d backend
+      - ${RESPALDOS_ORIGEN:-./respaldos}:${RESPALDOS_DESTINO:-/app/respaldos}
     ports:
       - "127.0.0.1:${CHECK_BACKEND_PORT:-8004}:8000"
     healthcheck:
@@ -69,6 +78,8 @@ services:
       target: frontend
     container_name: check_frontend
     restart: unless-stopped
+    labels:
+      check.observador: reiniciar
     depends_on:
       backend:
         condition: service_healthy
@@ -85,6 +96,23 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
+
+  # Observador: cada 30 s reinicia los contenedores con la etiqueta check.observador=reiniciar que Docker marque
+  # como «unhealthy» (base caída, backend sin conexión…). Ver lo que hizo: docker logs check_observador
+  observador:
+    image: docker:27.5-cli
+    container_name: check_observador
+    restart: unless-stopped
+    environment:
+      INTERVALO: 30
+      # Hora de Colombia en el registro (formato POSIX: la imagen no trae tzdata)
+      TZ: "<-05>5"
+    volumes:
+      # Necesita el socket de Docker para ver la salud de los contenedores y reiniciarlos.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./docker/observador/observar.sh:/observar.sh:ro
+    # tr quita los CR por si Git dejó el script con finales de línea de Windows
+    entrypoint: [ "sh", "-c", "tr -d '\\r' < /observar.sh | sh" ]
 
   # Pruebas del backend (no arranca con `up`): docker compose --profile pruebas run --rm pruebas-backend
   pruebas-backend:

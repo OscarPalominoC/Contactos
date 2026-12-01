@@ -1,7 +1,7 @@
 ---
 persona: oscar
 ia: Claude Code (Claude Opus 5.5)
-actualizado: 2026-11-14 17:45
+actualizado: 2026-11-30 18:00
 zona_horaria: America/Bogota
 estado: BORRADOR — sujeto a validación de Jurídica
 ---
@@ -49,10 +49,10 @@ Cobertura técnica disponible hoy:
 
 | Medida | Detalle |
 |---|---|
-| Acceso | Usuario y clave personales con hash Argon2id; cambio obligatorio de la clave temporal; bloqueo tras 5 intentos fallidos |
+| Acceso | Usuario y clave personales con hash Argon2id; cambio obligatorio de la clave temporal; en el servidor en Internet (VPS), bloqueo de una hora tras 5 intentos fallidos. En el servidor de la red interna de la empresa no hay bloqueo por intentos ni límite de peticiones (decisión de la empresa) |
 | Sesión | Token de acceso de 5 minutos solo en memoria; refresco en cookie HttpOnly con rotación; cierre por inactividad a los 30 minutos con aviso previo |
-| Mínimo privilegio | Roles administrador, ingeniero, técnico y usuario con permisos por recurso, verificados en el servidor (la matriz está pendiente de confirmar con la empresa) |
-| Sin exportación | No existen exportaciones, descargas ni impresión de listados (RN-12). Excepciones aprobadas el 2026-11-28, ambas registradas en la auditoría: el recibo de abono de un cliente (impresión) y la planilla SARLAFT de contrapartes, que solo descarga el administrador para cumplir la obligación de reporte LA/FT/FP. La planilla incluye solo a las personas de las RTM del período y deja fuera a quien tenga el SARLAFT incompleto. Excepción aprobada el 2026-11-30, también auditada: el informe de abonos del período (impresión), solo para el administrador, para el control de caja |
+| Mínimo privilegio | Roles administrador, ingeniero, técnico y usuario con permisos por recurso, verificados en el servidor (la matriz está pendiente de confirmar con la empresa). Al cambiar el rol de una cuenta o desactivarla se cierran sus sesiones |
+| Sin exportación | No existen exportaciones, descargas ni impresión de listados (RN-12). Excepciones aprobadas el 2026-11-28, ambas registradas en la auditoría: el recibo de abono de un cliente (impresión) y la planilla SARLAFT de contrapartes, para cumplir la obligación de reporte LA/FT/FP; desde el 2026-11-30 la descargan el administrador y el rol usuario (para cuando el administrador no esté). La planilla incluye solo a las personas de las RTM del período y deja fuera a quien tenga el SARLAFT incompleto. Excepción aprobada el 2026-11-30, también auditada: el informe de abonos del período (impresión), solo para el administrador, para el control de caja; y el saldo de abonos de un cliente (impresión de su historial de recibos y su saldo), para el administrador y el rol usuario, para entregarlo al cliente |
 | Auditoría | Toda creación, edición o anulación queda registrada con usuario, fecha y código de petición; los ingresos quedan en el registro de ingresos |
 | Registros (logs) | Se enmascaran correos y números largos (cédulas y teléfonos) |
 | Transporte | Uso local en el equipo de la empresa. Si el sistema se publica en red, HTTPS es obligatorio (HSTS y cookies `Secure` ya están configurados para entornos distintos de local) |

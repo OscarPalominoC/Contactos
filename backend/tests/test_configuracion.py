@@ -1,10 +1,13 @@
 """Validación de la configuración al arrancar (fail-fast) y orígenes que no dependen del `.env`."""
 
+from pathlib import Path
+from typing import Any
+
 import environ
 import pytest
 from django.conf import settings
 
-from config.validacion import EMPRESAS, validar_admin_url, validar_empresa
+from config.validacion import EMPRESAS, proteccion_reintentos, validar_admin_url, validar_empresa
 
 
 @pytest.mark.parametrize("valor", ["gestion-c2447da1/", "panel_9/", "gestion/interna-1/"])
@@ -59,3 +62,47 @@ def test_admin_y_api_muestran_el_nombre_de_la_sede() -> None:
     assert EMPRESAS[settings.EMPRESA] == settings.NOMBRE_EMPRESA
     assert settings.NOMBRE_EMPRESA in admin.site.site_header
     assert settings.NOMBRE_EMPRESA in settings.SPECTACULAR_SETTINGS["DESCRIPTION"]
+
+
+def test_estaticos_admin_se_sirven_sin_debug(tmp_path: Path, settings: Any) -> None:
+    from django.test import Client
+
+    css = tmp_path / "admin" / "css" / "base.css"
+    css.parent.mkdir(parents=True)
+    css.write_text("body { color: #000; }", encoding="utf-8")
+    settings.DEBUG = False
+    settings.STATIC_ROOT = tmp_path
+
+    assert "whitenoise.middleware.WhiteNoiseMiddleware" in settings.MIDDLEWARE
+    respuesta = Client().get("/static/admin/css/base.css")
+    assert respuesta.status_code == 200
+    assert b"color: #000" in b"".join(respuesta.streaming_content)  # type: ignore[attr-defined]
+
+
+def test_en_local_no_hay_bloqueo_ni_limite_por_reintentos() -> None:
+    """En el servidor de la empresa (red interna) los reintentos nunca impiden entrar ni usar la app."""
+    bloqueo, limites = proteccion_reintentos("local")
+    assert bloqueo is False
+    assert limites == {"autenticacion": None, "usuario": None}
+
+
+def test_fuera_de_local_se_conserva_el_bloqueo_y_el_limite() -> None:
+    bloqueo, limites = proteccion_reintentos("production")
+    assert bloqueo is True
+    assert limites == {"autenticacion": "10/min", "usuario": "600/min"}
+
+
+def test_en_local_el_login_no_se_limita_por_reintentos() -> None:
+    """Con tasa None, DRF deja pasar todas las peticiones (sin 429)."""
+    from rest_framework.test import APIRequestFactory
+
+    from apps.comun.limites import LimiteAutenticacion
+
+    original = LimiteAutenticacion.THROTTLE_RATES
+    LimiteAutenticacion.THROTTLE_RATES = proteccion_reintentos("local")[1]
+    try:
+        limite = LimiteAutenticacion()
+        peticion = APIRequestFactory().post("/api/v1/auth/login")
+        assert all(limite.allow_request(peticion, None) for _ in range(50))  # type: ignore[arg-type]
+    finally:
+        LimiteAutenticacion.THROTTLE_RATES = original

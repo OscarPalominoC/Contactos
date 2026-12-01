@@ -3,6 +3,7 @@
 from datetime import date
 from typing import Any
 
+from django.db.models import Q
 from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -159,7 +160,12 @@ class ContactoViewSet(BaseViewSet):
                 "contacto": ContactoSerializer(contacto).data,
                 "motos": MotoSerializer(motos, many=True).data,
                 "revisiones": RevisionSerializer(
-                    con_moto(Revision.objects.filter(moto_id__in=placas).order_by("-fecha_certificado")[:LIMITE_FICHA]),
+                    # También las RTM de motos que ya vendió: quedaron a su nombre como quien las trajo.
+                    con_moto(
+                        Revision.objects.filter(Q(moto_id__in=placas) | Q(presentante_id=contacto.nip))
+                        .select_related("moto__contacto")
+                        .order_by("-fecha_certificado")[:LIMITE_FICHA]
+                    ),
                     many=True,
                 ).data,
                 "soats": SoatSerializer(
@@ -171,7 +177,7 @@ class ContactoViewSet(BaseViewSet):
                 ).data,
                 "abonos": AbonoSerializer(
                     Abono.objects.filter(contacto_id=contacto.nip)
-                    .prefetch_related("detalles_uso__uso")
+                    .prefetch_related("lineas", "detalles_uso__uso")
                     .order_by("-consecutivo")[:LIMITE_FICHA],
                     many=True,
                 ).data,

@@ -11,7 +11,17 @@ from rest_framework.response import Response
 from apps.comun.vistas import BaseViewSet, auditar
 from apps.llamadas.filtros import FiltroLlamadasCumpleanos, FiltroLlamadasRtm, FiltroLlamadasSoat
 from apps.llamadas.models import LlamadaCumpleanos, LlamadaRtm, LlamadaSoat
-from apps.llamadas.por_llamar import RTM, SOAT, Canal, PorLlamarSerializer, por_llamar, rango
+from apps.llamadas.por_llamar import (
+    RTM,
+    SOAT,
+    Canal,
+    CumpleanosPorLlamarSerializer,
+    PorLlamarSerializer,
+    cumpleanos_por_llamar,
+    por_llamar,
+    rango,
+    rango_cumpleanos,
+)
 from apps.llamadas.serializers import (
     IntentoSerializer,
     LlamadaCumpleanosEscrituraSerializer,
@@ -61,6 +71,21 @@ class LlamadaCumpleanosViewSet(IntentoMixin, BaseViewSet):
     def get_queryset(self) -> Any:
         # prefetch y no select_related: el INNER JOIN ocultaría llamadas de contactos que ya no existen.
         return super().get_queryset().prefetch_related("contacto").order_by("-fecha", "-id")
+
+    @extend_schema(
+        summary="Cumpleaños por llamar",
+        description=(
+            "Contactos que cumplen años en el periodo (por defecto hoy) y aún no tienen una llamada de cumpleaños "
+            "realizada; los intentos sin éxito siguen, al final. filter[fiel_anos] deja solo a los clientes fieles."
+        ),
+        responses=CumpleanosPorLlamarSerializer(many=True),
+    )
+    @action(detail=False, methods=["get"], url_path="por-llamar")
+    def pendientes_por_llamar(self, request: Request) -> Response:
+        desde, hasta = rango_cumpleanos(request.query_params)
+        filas = cumpleanos_por_llamar(desde, hasta, request.query_params.get("filter[fiel_anos]"))
+        pagina = self.paginate_queryset(filas)
+        return self.get_paginated_response(CumpleanosPorLlamarSerializer(pagina, many=True).data)
 
 
 class PorLlamarMixin:

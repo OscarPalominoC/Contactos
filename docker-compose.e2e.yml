@@ -24,6 +24,10 @@ services:
     container_name: check_e2e_frontend
     ports: !reset []
 
+  # El observador es del stack de trabajo: en el stack aislado no se levanta (su nombre chocaría con el real).
+  observador:
+    profiles: [ "nunca" ]
+
   # Navegador: comparte la red del frontend, así entra por http://localhost como un usuario real.
   e2e:
     profiles: [ "e2e" ]

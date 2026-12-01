@@ -38,6 +38,12 @@ class PermisosDeModelo(DjangoModelPermissions):
     def has_permission(self, request: Request, view: Any) -> bool:
         if getattr(view, "sin_permiso_modelo", False):
             return True
+        if getattr(view, "action", None) in getattr(view, "acciones_de_edicion", ()):
+            # Acciones POST que modifican un registro existente (p. ej. anular): exigen el permiso de editar.
+            if not request.user or not request.user.is_authenticated:
+                return False
+            modelo = self._queryset(view).model
+            return bool(request.user.has_perm(f"{modelo._meta.app_label}.change_{modelo._meta.model_name}"))
         return super().has_permission(request, view)
 
 

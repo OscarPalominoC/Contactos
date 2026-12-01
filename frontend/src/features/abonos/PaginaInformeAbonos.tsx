@@ -11,6 +11,7 @@ import { apiClient, normalizarError } from "../../services/apiClient";
 import { informeAbonosSchema, type InformeAbonos } from "../../services/esquemas";
 import { formatearDocumento, formatearFecha, formatearFechaHora, formatearPesos, hoyBogota } from "../../utils/formatters";
 import { useTitulo } from "../../utils/hooks";
+import { lineasDe } from "./DialogosAbono";
 
 async function consultarInforme(rango: RangoFechas, signal: AbortSignal): Promise<InformeAbonos> {
   try {
@@ -100,8 +101,8 @@ function Informe({ informe }: { informe: InformeAbonos }) {
                 <td>{formatearFechaHora(a.fecha)}</td>
                 <td>{a.nombre_cliente}</td>
                 <td>{formatearDocumento(a.cedula)}</td>
-                <td>{a.placa}</td>
-                <td>{a.tipo === "rtm" ? "RTM" : "SOAT"}</td>
+                <td>{[...new Set(lineasDe(a).map((l) => l.placa))].join(", ")}</td>
+                <td>{[...new Set(lineasDe(a).map((l) => (l.tipo_nombre === "SOAT" ? "SOAT" : "RTM")))].join(" y ")}</td>
                 <td>{formatearPesos(a.valor)}</td>
                 <td>{formatearPesos(a.valor_usado)}</td>
                 <td>{formatearPesos(a.saldo)}</td>

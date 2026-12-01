@@ -106,3 +106,88 @@ class PorLlamarSerializer(serializers.Serializer):  # type: ignore[type-arg]
 
     def get_observacion(self, fila: Any) -> str:
         return str(fila.llamada_observacion or "")
+
+
+# --- Cumpleaños ------------------------------------------------------------------------------------------------
+# Una llamada de cumpleaños «realizada» saca al contacto de pendientes si se hizo desde estos días antes del periodo
+# hasta su final: así cuenta la llamada adelantada, pero no la del año pasado.
+DIAS_ANTES_CUMPLEANOS = 30
+
+
+def rango_cumpleanos(parametros: Any) -> tuple[date, date]:
+    """filter[desde]/filter[hasta] del periodo de cumpleaños; por defecto, hoy."""
+    hoy = timezone.localdate()
+    if not parametros.get("filter[desde]") and not parametros.get("filter[hasta]"):
+        return hoy, hoy
+    desde = parametros.get("filter[desde]") or parametros.get("filter[hasta]")
+    hasta = parametros.get("filter[hasta]") or desde
+    return rango({"filter[desde]": desde, "filter[hasta]": hasta})
+
+
+def cumpleanos_por_llamar(desde: date, hasta: date, fiel_anos: str | None = None) -> QuerySet[Any]:
+    """Contactos habilitados que autorizan el canal y cumplen años en el periodo, sin llamada realizada.
+
+    Los intentos sin éxito (no realizada, ocupada, sin éxito, sin estado) siguen pendientes, al final de la lista.
+    """
+    from apps.contactos.filtros import FiltroContactos
+    from apps.contactos.models import Contacto
+    from apps.llamadas.models import LlamadaCumpleanos
+
+    datos = {
+        "cumple_desde": desde.isoformat(),
+        "cumple_hasta": hasta.isoformat(),
+        "estado": "habilitado",
+        "contactar_cumpleanos": "true",
+    }
+    if fiel_anos:
+        datos["fiel_anos"] = fiel_anos
+    filtro = FiltroContactos(data=datos, queryset=Contacto.objects.all())
+    if not filtro.is_valid():
+        raise serializers.ValidationError({campo: list(errores) for campo, errores in filtro.errors.items()})
+    llamadas = LlamadaCumpleanos.objects.filter(
+        contacto_id=OuterRef("pk"),
+        fecha__date__range=(desde - timedelta(days=DIAS_ANTES_CUMPLEANOS), hasta),
+    ).order_by("-fecha", "-id")
+    inicio = desde.month * 100 + desde.day
+    contactos: QuerySet[Any] = filtro.qs
+    pendientes: QuerySet[Any] = (
+        contactos.exclude(Exists(llamadas.filter(estado="realizada")))
+        .annotate(
+            llamada_id=Subquery(llamadas.values("id")[:1]),
+            llamada_estado=Subquery(llamadas.values("estado")[:1]),
+            llamada_intentos=Subquery(llamadas.values("num_llamadas")[:1]),
+            llamada_observacion=Subquery(llamadas.values("observacion")[:1]),
+            _intentada=Case(
+                When(llamada_id__isnull=True, then=Value(0)), default=Value(1), output_field=IntegerField()
+            ),
+            _dia_del_ano=F("mes_nac") * 100 + F("dia_nac"),
+            # Un periodo que cruza el año (28 de diciembre a 3 de enero) ordena diciembre antes que enero.
+            _vuelta=Case(When(_dia_del_ano__lt=inicio, then=Value(1)), default=Value(0), output_field=IntegerField()),
+        )
+        .order_by("_intentada", "_vuelta", "_dia_del_ano", "nombre", "nip")
+    )
+    return pendientes
+
+
+class EstadoLlamadaMixin(serializers.Serializer):  # type: ignore[type-arg]
+    estado = serializers.SerializerMethodField()
+    num_llamadas = serializers.SerializerMethodField()
+    observacion = serializers.SerializerMethodField()
+
+    def get_estado(self, fila: Any) -> str:
+        return str(fila.llamada_estado or "sin_llamar")
+
+    def get_num_llamadas(self, fila: Any) -> int:
+        return int(fila.llamada_intentos or 0)
+
+    def get_observacion(self, fila: Any) -> str:
+        return str(fila.llamada_observacion or "")
+
+
+class CumpleanosPorLlamarSerializer(EstadoLlamadaMixin):
+    nip = serializers.CharField()
+    nombre = serializers.CharField()
+    celular = serializers.CharField()
+    dia_nac = serializers.IntegerField()
+    mes_nac = serializers.IntegerField()
+    llamada_id = serializers.IntegerField(allow_null=True)

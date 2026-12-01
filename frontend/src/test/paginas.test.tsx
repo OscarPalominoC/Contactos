@@ -223,6 +223,74 @@ describe("Contactos", () => {
     expect(screen.getByRole("dialog", { name: "Editar contacto" })).toBeInTheDocument();
   });
 
+  it("en la ficha se editan la moto, la RTM y el SOAT, y se anulan la RTM y el SOAT", async () => {
+    responderGet({
+      [`/contactos/${CONTACTO.nip}/ficha`]: {
+        contacto: CONTACTO,
+        motos: [MOTO],
+        revisiones: [REVISION],
+        soats: [SOAT],
+        llamadas_cumpleanos: [],
+        llamadas_rtm: [],
+        llamadas_soat: [],
+      },
+      "/marcas": paginado([{ codigo: "HO", nombre: "HONDA" }]),
+      "/lineas": paginado([]),
+    });
+    api.post.mockResolvedValue({ data: REVISION });
+    api.patch.mockResolvedValue({ data: REVISION });
+    renderizar(
+      <Routes>
+        <Route path="/contactos/:nip" element={<PaginaFichaContacto />} />
+      </Routes>,
+      { ruta: `/contactos/${CONTACTO.nip}` },
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Editar moto ABC12D" }));
+    expect(screen.getByRole("dialog", { name: "Editar moto ABC12D" })).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Editar moto ABC12D" })).getByRole("button", { name: "Cancelar" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Editar revisión CERT-001" }));
+    const rtm = screen.getByRole("dialog", { name: "Editar revisión CERT-001" });
+    await userEvent.click(within(rtm).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/revisiones/CERT-001", expect.anything(), expect.anything()));
+
+    await userEvent.click(screen.getByRole("button", { name: "Editar SOAT 12345-MUNDIAL" }));
+    const soat = screen.getByRole("dialog", { name: "Editar SOAT 12345-MUNDIAL" });
+    await userEvent.click(within(soat).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/soats/12345-MUNDIAL", expect.anything(), expect.anything()));
+
+    await userEvent.click(screen.getByRole("button", { name: "Anular revisión CERT-001" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Anular revisión" })).getByRole("button", { name: "Anular" }));
+    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/revisiones/CERT-001/anular", {}, expect.anything()));
+    await userEvent.click(screen.getByRole("button", { name: "Anular SOAT 12345-MUNDIAL" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Anular SOAT" })).getByRole("button", { name: "Anular" }));
+    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/soats/12345-MUNDIAL/anular", {}, expect.anything()));
+  });
+
+  it("en la ficha se desasocia una moto vendida", async () => {
+    responderGet({
+      [`/contactos/${CONTACTO.nip}/ficha`]: {
+        contacto: CONTACTO,
+        motos: [MOTO],
+        revisiones: [],
+        soats: [],
+        llamadas_cumpleanos: [],
+        llamadas_rtm: [],
+        llamadas_soat: [],
+      },
+    });
+    api.post.mockResolvedValueOnce({ data: { ...MOTO, nip_contacto: null, nombre_contacto: null } });
+    renderizar(
+      <Routes>
+        <Route path="/contactos/:nip" element={<PaginaFichaContacto />} />
+      </Routes>,
+      { ruta: `/contactos/${CONTACTO.nip}` },
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Desasociar moto ABC12D" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Desasociar moto ABC12D" })).getByRole("button", { name: "Desasociar" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/motos/ABC12D/desasociar", {}, expect.anything()));
+  });
+
   it("ficha con error muestra el aviso", async () => {
     responderGet({});
     renderizar(
@@ -315,6 +383,80 @@ describe("Motos", () => {
     expect(within(dialogo).getByLabelText(/Placa/)).toBeDisabled();
     expect(within(dialogo).getByRole("option", { name: "XR 190L (del registro)" })).toBeInTheDocument();
   });
+
+  it("desasocia la moto vendida con confirmación", async () => {
+    responderGet({
+      "/motos/ABC12D": { ...MOTO, propietario: { nip: CONTACTO.nip, nombre: "CLIENTE DE PRUEBA", celular: "3000000000" } },
+      "/revisiones": paginado([]),
+      "/soats": paginado([]),
+      "/llamadas-rtm": paginado([]),
+    });
+    api.post.mockResolvedValueOnce({ data: { ...MOTO, nip_contacto: null, nombre_contacto: null } });
+    renderizar(
+      <Routes>
+        <Route path="/motos/:placa" element={<PaginaDetalleMoto />} />
+      </Routes>,
+      { ruta: "/motos/ABC12D" },
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Desasociar propietario" }));
+    const dialogo = screen.getByRole("dialog", { name: "Desasociar moto ABC12D" });
+    expect(dialogo).toHaveTextContent("CLIENTE DE PRUEBA");
+    expect(dialogo).toHaveTextContent("Propietario por definir");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Desasociar" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/motos/ABC12D/desasociar", {}, expect.anything()));
+  });
+
+  it("una moto sin propietario muestra «Propietario por definir» y no ofrece desasociar", async () => {
+    responderGet({
+      "/motos/ABC12D": { ...MOTO, nip_contacto: null, nombre_contacto: null, propietario: null },
+      "/motos": paginado([{ ...MOTO, nip_contacto: null, nombre_contacto: null }]),
+      "/revisiones": paginado([]),
+      "/soats": paginado([]),
+      "/llamadas-rtm": paginado([]),
+    });
+    renderizar(
+      <Routes>
+        <Route path="/motos/:placa" element={<PaginaDetalleMoto />} />
+      </Routes>,
+      { ruta: "/motos/ABC12D" },
+    );
+    expect(await screen.findByText("Propietario por definir")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desasociar propietario" })).toBeNull();
+  });
+
+  it("en el listado una moto sin propietario dice «Propietario por definir»", async () => {
+    responderGet({ "/motos": paginado([{ ...MOTO, nip_contacto: null, nombre_contacto: null }]) });
+    renderizar(<PaginaMotos />);
+    await userEvent.type(screen.getByLabelText("Buscar por placa"), "abc");
+    expect(await screen.findByText("Propietario por definir")).toBeInTheDocument();
+  });
+
+  it("en el detalle de la moto se editan y anulan sus RTM y SOAT", async () => {
+    responderGet({
+      "/motos/ABC12D": { ...MOTO, propietario: { nip: CONTACTO.nip, nombre: "CLIENTE DE PRUEBA", celular: "3000000000" } },
+      "/revisiones": paginado([REVISION, { ...REVISION, certificado: "CERT-000", estado: "ANULADO", estado_actual: "ANULADO" }]),
+      "/soats": paginado([SOAT]),
+      "/llamadas-rtm": paginado([]),
+    });
+    api.post.mockResolvedValue({ data: SOAT });
+    api.patch.mockResolvedValue({ data: REVISION });
+    renderizar(
+      <Routes>
+        <Route path="/motos/:placa" element={<PaginaDetalleMoto />} />
+      </Routes>,
+      { ruta: "/motos/ABC12D" },
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Editar revisión CERT-001" }));
+    const rtm = screen.getByRole("dialog", { name: "Editar revisión CERT-001" });
+    await userEvent.click(within(rtm).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/revisiones/CERT-001", expect.anything(), expect.anything()));
+    expect(screen.queryByRole("button", { name: "Editar revisión CERT-000" })).toBeNull();
+
+    expect(screen.getByRole("button", { name: "Editar SOAT 12345-MUNDIAL" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Anular SOAT 12345-MUNDIAL" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Anular SOAT" })).getByRole("button", { name: "Anular" }));
+    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/soats/12345-MUNDIAL/anular", {}, expect.anything()));
+  });
 });
 
 describe("Revisiones y SOAT", () => {
@@ -354,8 +496,14 @@ describe("Revisiones y SOAT", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Editar revisión de ABC12D que vence el 06/11/2027" }));
     const dialogo = screen.getByRole("dialog", { name: "Editar revisión CERT-001" });
     await userEvent.selectOptions(within(dialogo).getByLabelText("Estado"), "DUPLICADO");
+    const numero = within(dialogo).getByLabelText(/Número de certificado/);
+    expect(numero).toBeEnabled();
+    await userEvent.clear(numero);
+    await userEvent.type(numero, "CERT-002");
     await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/revisiones/CERT-001", expect.objectContaining({ estado: "DUPLICADO" }), expect.anything()));
+    await waitFor(() =>
+      expect(api.patch).toHaveBeenCalledWith("/revisiones/CERT-001", expect.objectContaining({ estado: "DUPLICADO", certificado: "CERT-002" }), expect.anything()),
+    );
   });
 
   it("registra, edita y anula un SOAT", async () => {
@@ -375,9 +523,16 @@ describe("Revisiones y SOAT", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Editar SOAT de ABC12D que vence el 07/11/2027" }));
     dialogo = screen.getByRole("dialog", { name: "Editar SOAT 12345-MUNDIAL" });
-    expect(within(dialogo).getByLabelText(/Número de póliza/)).toHaveValue("12345");
+    const poliza = within(dialogo).getByLabelText(/Número de póliza/);
+    expect(poliza).toHaveValue("12345");
+    await userEvent.clear(poliza);
+    await userEvent.type(poliza, "54321");
+    await userEvent.clear(within(dialogo).getByLabelText(/Aseguradora/));
+    await userEvent.type(within(dialogo).getByLabelText(/Aseguradora/), "SURA");
     await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(api.patch).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(api.patch).toHaveBeenCalledWith("/soats/12345-MUNDIAL", expect.objectContaining({ numero: "54321", aseguradora: "SURA" }), expect.anything()),
+    );
 
     await userEvent.click(await screen.findByRole("button", { name: "Anular SOAT de ABC12D que vence el 07/11/2027" }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Anular SOAT" })).getByRole("button", { name: "Anular" }));
@@ -392,6 +547,9 @@ describe("Llamadas", () => {
       "/llamadas-soat/por-llamar": paginado([POR_LLAMAR]),
       "/llamadas-rtm": paginado([LLAMADA_PLACA]),
       "/llamadas-soat": paginado([{ ...LLAMADA_PLACA, motivo_llamada: "soat" }]),
+      "/llamadas-cumpleanos/por-llamar": paginado([
+        { nip: CONTACTO.nip, nombre: "CLIENTE DE PRUEBA", celular: "3000000000", dia_nac: 15, mes_nac: 5, llamada_id: null, estado: "sin_llamar", num_llamadas: 0, observacion: "" },
+      ]),
       "/llamadas-cumpleanos": paginado([LLAMADA_CUMPLE]),
       "/contactos": paginado([CONTACTO]),
     });

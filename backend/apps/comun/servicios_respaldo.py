@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import socket
+import string
 import subprocess
 import sys
 from datetime import datetime
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 RUTA_DEFAULT_RESPALDOS = settings.BASE_DIR.parent / "respaldos"
 ARCHIVO_CONFIG_RESPALDO = RUTA_DEFAULT_RESPALDOS / "config_respaldo.json"
 ARCHIVO_ESTADO_RESPALDO = settings.BASE_DIR.parent / "logs" / "respaldo_estado.json"
+RAIZ_MONTURA_LINUX = Path("/mnt")
 SEGUNDOS_SIN_SENAL = 900  # sin escrituras de estado en 15 min, la operación se da por abortada
 
 
@@ -120,6 +122,17 @@ def mapear_ruta_windows_a_posix(ruta_str: str) -> str:
     return f"/mnt/{letra}/{resto}" if resto else f"/mnt/{letra}"
 
 
+def _parsear_unidad_windows(limpio: str) -> tuple[str, str, bool] | None:
+    """Devuelve `(letra_minuscula, resto_posix, es_f_check)` si `limpio` es una ruta Windows con unidad."""
+    match_drive = re.match(r"^([a-zA-Z]):[\\/](.*)$", limpio)
+    if not match_drive:
+        return None
+    letra = match_drive.group(1).lower()
+    resto = match_drive.group(2).replace("\\", "/").strip("/")
+    es_f_check = letra == "f" and (resto.lower().startswith("check/") or resto.lower() == "check")
+    return letra, resto, es_f_check
+
+
 def resolver_ruta_sistema(ruta_str: str) -> Path:
     """
     Resuelve una ruta (Windows o POSIX) al objeto Path local del sistema.
@@ -136,21 +149,17 @@ def resolver_ruta_sistema(ruta_str: str) -> Path:
         return Path(limpio)
 
     # Si estamos en Linux / POSIX (e.g. dentro del contenedor Docker)
-    posix_str = mapear_ruta_windows_a_posix(limpio)
-    ruta = Path(posix_str)
+    unidad = _parsear_unidad_windows(limpio)
+    if unidad:
+        letra, resto, es_f_check = unidad
+        ruta_mnt = RAIZ_MONTURA_LINUX / letra
+        # Si apunta a F:\Check\... pero /mnt/f aún no está montado, mapear a /app/...
+        if es_f_check and not ruta_mnt.exists():
+            sub_resto = re.sub(r"^check/?", "", resto, flags=re.IGNORECASE).strip("/")
+            return Path("/app") / sub_resto if sub_resto else Path("/app")
+        return ruta_mnt / resto if resto else ruta_mnt
 
-    # Si apunta a F:\Check\... pero /mnt/f aún no está montado, mapear a /app/...
-    match_drive = re.match(r"^([a-zA-Z]):[\\/](.*)$", limpio)
-    if match_drive:
-        letra = match_drive.group(1).lower()
-        resto = match_drive.group(2).replace("\\", "/").strip("/")
-        if letra == "f" and (resto.lower().startswith("check/") or resto.lower() == "check"):
-            ruta_mnt_f = Path("/mnt/f")
-            if not ruta_mnt_f.exists():
-                sub_resto = re.sub(r"^check/?", "", resto, flags=re.IGNORECASE).strip("/")
-                return Path("/app") / sub_resto if sub_resto else Path("/app")
-
-    return ruta
+    return Path(limpio)
 
 
 def obtener_ruta_configurada_display() -> str:
@@ -198,6 +207,19 @@ def validar_ruta_servidor(ruta_str: str, crear_si_no_existe: bool = True) -> tup
         return False, "La ruta debe ser absoluta (por ejemplo: F:\\Check\\respaldos).", None
 
     try:
+        if os.name != "nt":
+            unidad = _parsear_unidad_windows(limpio)
+            if unidad:
+                letra, _, es_f_check = unidad
+                ruta_mnt = RAIZ_MONTURA_LINUX / letra
+                if not es_f_check and not ruta_mnt.exists():
+                    return (
+                        False,
+                        f"La unidad {letra.upper()}:\\ no está montada en el contenedor Docker ({ruta_mnt}). "
+                        "Configure RESPALDOS_ORIGEN y RESPALDOS_DESTINO en .env y recree el contenedor.",
+                        None,
+                    )
+
         ruta = resolver_ruta_sistema(limpio)
 
         if not ruta.exists():
@@ -432,12 +454,12 @@ def obtener_unidades_disponibles() -> list[str]:
     """Retorna las unidades de disco o puntos de montaje principales disponibles en el servidor."""
     unidades: list[str] = []
     if os.name == "nt":
-        for letra in ["C", "D", "E", "F", "Z"]:
+        for letra in string.ascii_uppercase[2:]:
             if Path(f"{letra}:/").exists():
                 unidades.append(f"{letra}:\\")
     else:
-        for letra in ["c", "d", "e", "f", "z"]:
-            if Path(f"/mnt/{letra}").exists():
+        for letra in string.ascii_lowercase[2:]:
+            if (RAIZ_MONTURA_LINUX / letra).exists():
                 unidades.append(f"{letra.upper()}:\\")
         if not unidades:
             unidades.append("/")

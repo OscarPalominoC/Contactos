@@ -6,16 +6,17 @@ from django.conf import settings
 from django.utils import timezone
 from rest_framework import serializers
 
-from apps.abonos.models import MODOS_USO, TIPOS_ABONO, Abono, DetalleUsoAbono, UsoAbonos
+from apps.abonos.models import MODOS_USO, TIPOS_ABONO, Abono, DetalleUsoAbono, LineaAbono, UsoAbonos
 from apps.abonos.servicios import siguiente_consecutivo
 from apps.comun.letras import numero_a_letras
-from apps.comun.serializers import EstrictoMixin, SerializerEstricto
+from apps.comun.serializers import EstrictoMixin
 from apps.contactos.models import Contacto
 from apps.revisiones.models import Revision, Soat
 from apps.vehiculos.models import Moto
 from apps.vehiculos.serializers import normalizar_placa
 
 VALOR_MAXIMO = 999_999_999
+MAXIMO_LINEAS = 10
 
 
 def documento_de(uso: UsoAbonos) -> str:
@@ -42,6 +43,15 @@ class UsoDeAbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-ar
         return documento_de(detalle.uso)
 
 
+class LineaAbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
+    tipo_nombre = serializers.CharField(source="get_tipo_display", read_only=True)
+
+    class Meta:
+        model = LineaAbono
+        fields = ["id", "tipo", "tipo_nombre", "placa", "tipo_vehiculo", "valor", "saldo"]
+        read_only_fields = fields
+
+
 class AbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
     tipo_nombre = serializers.CharField(source="get_tipo_display", read_only=True)
     estado_nombre = serializers.CharField(source="get_estado_display", read_only=True)
@@ -51,10 +61,12 @@ class AbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
     soat = serializers.CharField(source="soat_id", read_only=True, allow_null=True)
     valor_usado = serializers.IntegerField(read_only=True)
     usos = UsoDeAbonoSerializer(source="detalles_uso", many=True, read_only=True)
+    lineas = LineaAbonoSerializer(many=True, read_only=True)
 
     class Meta:
         model = Abono
         fields = [
+            "lineas",
             "consecutivo",
             "fecha",
             "tipo",
@@ -89,40 +101,135 @@ class AbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
         read_only_fields = fields
 
 
-class AbonoEscrituraSerializer(SerializerEstricto):
-    """Solo se eligen el tipo, la placa y el valor; lo demás (fecha, consecutivo, letras, cliente) se llena solo."""
+def _moto(placa: str) -> Moto:
+    moto = Moto.objects.filter(placa=normalizar_placa(placa)).first()
+    if moto is None:
+        raise serializers.ValidationError("No existe una moto con esa placa.")
+    return moto
 
-    placa = serializers.CharField(max_length=10, write_only=True)
+
+class LineaEntradaSerializer(EstrictoMixin, serializers.Serializer):  # type: ignore[type-arg]
+    """Una línea del recibo: tipo, moto y valor."""
+
+    tipo = serializers.ChoiceField(choices=TIPOS_ABONO)
+    placa = serializers.CharField(max_length=10)
     valor = serializers.IntegerField(min_value=1, max_value=VALOR_MAXIMO)
+
+    def validate_placa(self, valor: str) -> Moto:
+        return _moto(valor)
+
+
+def _validar_lineas(lineas: list[dict[str, Any]], contacto_id: str | None = None) -> list[dict[str, Any]]:
+    """Todas las motos del recibo deben ser del mismo cliente (el del abono, si se está editando)."""
+    if not lineas:
+        raise serializers.ValidationError({"lineas": ["Agregue al menos una línea."]})
+    if len(lineas) > MAXIMO_LINEAS:
+        raise serializers.ValidationError({"lineas": [f"Un recibo tiene máximo {MAXIMO_LINEAS} líneas."]})
+    sin_dueno = [linea["placa"].placa for linea in lineas if linea["placa"].contacto_id is None]
+    if sin_dueno:
+        raise serializers.ValidationError(
+            {"lineas": [f"La moto {sin_dueno[0]} tiene Propietario por definir: asígnele el propietario primero."]}
+        )
+    duenos = {linea["placa"].contacto_id for linea in lineas}
+    if len(duenos) > 1 or (contacto_id is not None and duenos != {contacto_id}):
+        raise serializers.ValidationError({"lineas": ["Todas las motos del recibo deben ser del mismo cliente."]})
+    if sum(linea["valor"] for linea in lineas) > VALOR_MAXIMO:
+        raise serializers.ValidationError({"lineas": ["El total del recibo es demasiado grande."]})
+    return lineas
+
+
+def guardar_lineas(abono: Abono, lineas: list[dict[str, Any]]) -> None:
+    """Deja el abono con esas líneas: total, letras, saldo y, por compatibilidad, tipo y moto de la primera línea."""
+    total = sum(linea["valor"] for linea in lineas)
+    primera: Moto = lineas[0]["placa"]
+    abono.tipo = lineas[0]["tipo"]
+    abono.moto = primera
+    abono.placa = primera.placa
+    abono.tipo_vehiculo = _tipo_vehiculo(primera)
+    abono.valor = abono.saldo = total
+    abono.valor_letras = numero_a_letras(total)
+    abono.save()
+    LineaAbono.objects.filter(abono=abono).delete()  # solo se reemplazan líneas sin usar (sin detalles de uso)
+    LineaAbono.objects.bulk_create(
+        LineaAbono(
+            abono=abono,
+            tipo=linea["tipo"],
+            moto=linea["placa"],
+            placa=linea["placa"].placa,
+            tipo_vehiculo=_tipo_vehiculo(linea["placa"]),
+            valor=linea["valor"],
+            saldo=linea["valor"],
+        )
+        for linea in lineas
+    )
+
+
+def _tipo_vehiculo(moto: Moto) -> str:
+    return moto.get_tipo_vehiculo_display() if moto.tipo_vehiculo else ""
+
+
+def lineas_como_datos(abono: Abono) -> list[dict[str, Any]]:
+    return [{"tipo": lin.tipo, "placa": lin.placa, "valor": lin.valor} for lin in abono.lineas.all()]
+
+
+class AbonoEscrituraSerializer(EstrictoMixin, serializers.Serializer):  # type: ignore[type-arg]
+    """Un recibo con una línea (`tipo`, `placa`, `valor`) o con varias (`lineas`, multiabono).
+
+    Lo demás (fecha, consecutivo, letras, cliente) se llena solo.
+    """
+
+    tipo = serializers.ChoiceField(choices=TIPOS_ABONO, required=False)
+    placa = serializers.CharField(max_length=10, write_only=True, required=False)
+    valor = serializers.IntegerField(min_value=1, max_value=VALOR_MAXIMO, required=False)
+    lineas = LineaEntradaSerializer(many=True, required=False, allow_empty=True)
 
     class Meta:
         model = Abono
-        fields = ["tipo", "placa", "valor"]
 
     def validate_placa(self, valor: str) -> Moto:
-        moto = Moto.objects.filter(placa=normalizar_placa(valor)).first()
-        if moto is None:
-            raise serializers.ValidationError("No existe una moto con esa placa.")
-        return moto
+        return _moto(valor)
+
+    def validate(self, datos: dict[str, Any]) -> dict[str, Any]:
+        sencillo = {"tipo", "placa", "valor"} & set(datos)
+        if "lineas" in datos:
+            if sencillo:
+                raise serializers.ValidationError({"lineas": ["Envíe las líneas o el tipo, la placa y el valor."]})
+            return {"lineas": _validar_lineas(datos["lineas"])}
+        faltan = {"tipo", "placa", "valor"} - sencillo
+        if faltan:
+            raise serializers.ValidationError({campo: ["Este campo es obligatorio."] for campo in sorted(faltan)})
+        return {"lineas": _validar_lineas([{"tipo": datos["tipo"], "placa": datos["placa"], "valor": datos["valor"]}])}
 
     def create(self, datos: dict[str, Any]) -> Abono:
-        moto: Moto = datos.pop("placa")
-        contacto = Contacto.objects.filter(nip=moto.contacto_id).first()
-        abono: Abono = Abono.objects.create(
-            **datos,
+        lineas: list[dict[str, Any]] = datos["lineas"]
+        moto: Moto = lineas[0]["placa"]
+        dueno = moto.contacto_id or ""  # _validar_lineas ya rechazó las motos con propietario por definir
+        contacto = Contacto.objects.filter(nip=dueno).first()
+        abono = Abono(
             consecutivo=siguiente_consecutivo(),
             fecha=timezone.now(),
-            moto=moto,
-            contacto_id=moto.contacto_id,
+            contacto_id=dueno,
             nombre_cliente=contacto.nombre if contacto else "",
-            cedula=moto.contacto_id,
-            placa=moto.placa,
-            tipo_vehiculo=moto.get_tipo_vehiculo_display() if moto.tipo_vehiculo else "",
-            valor_letras=numero_a_letras(datos["valor"]),
-            saldo=datos["valor"],
+            cedula=dueno,
             sede=settings.EMPRESA,
+            **{k: v for k, v in datos.items() if k in {"creado_en", "actualizado_en", "creado_por", "actualizado_por"}},
         )
+        guardar_lineas(abono, lineas)
         return abono
+
+
+class EditarAbonoSerializer(EstrictoMixin, serializers.Serializer):  # type: ignore[type-arg]
+    """El administrador corrige las líneas de un abono sin usar. El consecutivo, la fecha y el cliente no cambian."""
+
+    lineas = LineaEntradaSerializer(many=True, allow_empty=True)
+
+    def validate_lineas(self, lineas: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        contacto_id: str = self.context["abono"].contacto_id
+        try:
+            return _validar_lineas(lineas, contacto_id)
+        except serializers.ValidationError as error:
+            detalle: Any = error.detail
+            raise serializers.ValidationError(detalle["lineas"]) from error
 
 
 class AnularAbonoSerializer(EstrictoMixin, serializers.Serializer):  # type: ignore[type-arg]

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PaginaInformeAbonos } from "../features/abonos/PaginaInformeAbonos";
 import { PaginaReciboAbono } from "../features/abonos/PaginaReciboAbono";
+import { PaginaSaldoCliente } from "../features/abonos/PaginaSaldoCliente";
 import { PaginaFichaContacto } from "../features/contactos/PaginaFichaContacto";
 import { ApiError } from "../services/apiClient";
 import { numeroALetras } from "../utils/letras";
@@ -16,8 +17,13 @@ vi.mock("../services/apiClient", async (original) => ({
   ...(await original<typeof import("../services/apiClient")>()),
   apiClient: api,
 }));
+/** Sesión de las pruebas: administrador por defecto; algunas pruebas usan el rol «usuario». */
+const sesion = vi.hoisted(() => ({ permisos: null as string[] | null }));
 vi.mock("../app/sesion", () => ({
-  useSesion: () => ({ usuario: YO_ADMIN, estado: "autenticado", puede: (p: string) => YO_ADMIN.permisos.includes(p) }),
+  useSesion: () => {
+    const permisos = sesion.permisos ?? YO_ADMIN.permisos;
+    return { usuario: YO_ADMIN, estado: "autenticado", puede: (p: string) => permisos.includes(p) };
+  },
 }));
 
 const AUD = { creado_en: null, actualizado_en: null, creado_por: "", actualizado_por: "" };
@@ -138,6 +144,7 @@ function rutas(inicial: string) {
       <Route path="/contactos/:nip" element={<PaginaFichaContacto />} />
       <Route path="/abonos/:consecutivo/recibo" element={<PaginaReciboAbono />} />
       <Route path="/abonos/informe" element={<PaginaInformeAbonos />} />
+      <Route path="/abonos/saldo/:nip" element={<PaginaSaldoCliente />} />
     </Routes>,
     { ruta: inicial },
   );
@@ -145,6 +152,7 @@ function rutas(inicial: string) {
 
 beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset();
+  sesion.permisos = null;
 });
 
 describe("Valor en letras", () => {
@@ -404,10 +412,216 @@ describe("Recibo de abono imprimible", () => {
     expect(imprimir).toHaveBeenCalledOnce();
   });
 
+
+  it.each([
+    ["check_motos", "/marcas/check_motos/logo.png"],
+    ["motoestetica", "/marcas/motoestetica/logo.png"],
+  ])("lleva de fondo el logo de la sede (%s) como marca de agua, también al imprimir", async (empresa, logo) => {
+    window.__CHECK_CONFIG__ = { empresa };
+    try {
+      responderGet({ "/abonos/15/recibo": RECIBO });
+      rutas("/abonos/15/recibo");
+      const recibo = await screen.findByRole("article", { name: "Recibo de abono" });
+      const marca = recibo.querySelector("img.recibo-marca-agua");
+      expect(marca).not.toBeNull();
+      expect(marca?.getAttribute("src")).toMatch(new RegExp(`${logo}$`));
+      // Decorativa: los lectores de pantalla no la anuncian.
+      expect(marca).toHaveAttribute("alt", "");
+      expect(marca).toHaveAttribute("aria-hidden", "true");
+    } finally {
+      window.__CHECK_CONFIG__ = undefined;
+    }
+  });
   it("un recibo anulado lleva el sello", async () => {
     responderGet({ "/abonos/15/recibo": { ...RECIBO, abono: { ...ABONO, estado: "anulado", estado_nombre: "Anulado" } } });
     rutas("/abonos/15/recibo");
     const recibo = await screen.findByRole("article", { name: "Recibo de abono" });
     expect(within(recibo).getByText("ANULADO")).toBeInTheDocument();
+  });
+});
+
+const LINEA_RTM = { id: 1, tipo: "rtm", tipo_nombre: "Revisión técnico-mecánica", placa: "ABC12D", tipo_vehiculo: "Motocicleta", valor: 100000, saldo: 100000 };
+const LINEA_SOAT = { id: 2, tipo: "soat", tipo_nombre: "SOAT", placa: "XYZ98E", tipo_vehiculo: "Motocicleta", valor: 200000, saldo: 150000 };
+const MULTIABONO = {
+  ...ABONO,
+  consecutivo: 20,
+  valor: 300000,
+  saldo: 250000,
+  valor_usado: 50000,
+  valor_letras: "TRESCIENTOS MIL PESOS M/CTE",
+  lineas: [LINEA_RTM, LINEA_SOAT],
+};
+
+describe("Multiabono y edición de abonos", () => {
+  it("crea un recibo con varias líneas y muestra el total", async () => {
+    responderGet({ [`/contactos/${CONTACTO.nip}/ficha`]: ficha(), "/abonos/21/recibo": { ...RECIBO, abono: { ...MULTIABONO, consecutivo: 21 } } });
+    api.post.mockResolvedValueOnce({ data: { ...MULTIABONO, consecutivo: 21 } });
+    rutas(`/contactos/${CONTACTO.nip}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Crear abono" }));
+    const dialogo = screen.getByRole("dialog", { name: "Crear abono" });
+    await userEvent.type(within(dialogo).getByLabelText(/^Valor/), "100000");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Agregar línea" }));
+    const segunda = within(dialogo).getByRole("group", { name: "Línea 2" });
+    await userEvent.selectOptions(within(segunda).getByLabelText(/^Tipo/), "soat");
+    await userEvent.selectOptions(within(segunda).getByLabelText(/^Moto/), "XYZ98E");
+    await userEvent.type(within(segunda).getByLabelText(/^Valor/), "200.000");
+    const automaticos = within(dialogo).getByRole("group", { name: "Datos automáticos" });
+    expect(automaticos).toHaveTextContent("$300.000");
+    expect(automaticos).toHaveTextContent("TRESCIENTOS MIL PESOS M/CTE");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledOnce());
+    expect(api.post.mock.calls[0]?.[1]).toEqual({
+      lineas: [
+        { tipo: "rtm", placa: "ABC12D", valor: 100000 },
+        { tipo: "soat", placa: "XYZ98E", valor: 200000 },
+      ],
+    });
+  });
+
+  it("quita una línea y valida el valor de cada línea", async () => {
+    responderGet({ [`/contactos/${CONTACTO.nip}/ficha`]: ficha() });
+    rutas(`/contactos/${CONTACTO.nip}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Crear abono" }));
+    const dialogo = screen.getByRole("dialog", { name: "Crear abono" });
+    await userEvent.type(within(dialogo).getByLabelText(/^Valor/), "100000");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Agregar línea" }));
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
+    const segunda = within(dialogo).getByRole("group", { name: "Línea 2" });
+    expect(within(segunda).getByText("Escriba un valor mayor que cero, sin puntos.")).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Quitar línea 2" }));
+    expect(within(dialogo).queryByRole("group", { name: "Línea 2" })).toBeNull();
+  });
+
+  it("muestra cada línea del multiabono en la sección de su moto", async () => {
+    responderGet({ [`/contactos/${CONTACTO.nip}/ficha`]: ficha([MULTIABONO]) });
+    rutas(`/contactos/${CONTACTO.nip}`);
+    const abc = await screen.findByRole("region", { name: "Abonos de ABC12D" });
+    expect(within(abc).getByRole("heading", { name: /ABC12D/ })).toHaveTextContent("Saldo $100.000");
+    const xyz = screen.getByRole("region", { name: "Abonos de XYZ98E" });
+    expect(within(xyz).getByRole("heading", { name: /XYZ98E/ })).toHaveTextContent("Saldo $150.000");
+    const fila = within(xyz).getByRole("link", { name: "Ver recibo 20" }).closest("tr") as HTMLElement;
+    expect(fila).toHaveTextContent("SOAT");
+    expect(fila).toHaveTextContent("$200.000");
+    expect(fila).toHaveTextContent("$50.000");
+    expect(screen.getByText(/Saldo disponible del cliente/)).toHaveTextContent("$250.000");
+  });
+
+  it("el administrador edita un abono sin usar", async () => {
+    const editado = { ...ABONO, lineas: [{ ...LINEA_RTM, valor: 150000, saldo: 150000 }] };
+    responderGet({ [`/contactos/${CONTACTO.nip}/ficha`]: ficha([editado, ABONO_XYZ]) });
+    api.patch.mockResolvedValueOnce({ data: editado });
+    rutas(`/contactos/${CONTACTO.nip}`);
+    expect(await screen.findByRole("button", { name: "Editar abono 15" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Editar abono 18" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Editar abono 15" }));
+    const dialogo = screen.getByRole("dialog", { name: "Editar abono 15" });
+    const valor = within(dialogo).getByLabelText(/^Valor/);
+    expect(valor).toHaveValue("150000");
+    await userEvent.clear(valor);
+    await userEvent.type(valor, "90000");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledOnce());
+    expect(api.patch.mock.calls[0]?.[0]).toBe("/abonos/15");
+    expect(api.patch.mock.calls[0]?.[1]).toEqual({ lineas: [{ tipo: "rtm", placa: "ABC12D", valor: 90000 }] });
+  });
+
+  it("el recibo de un multiabono lista sus líneas", async () => {
+    responderGet({ "/abonos/20/recibo": { ...RECIBO, abono: MULTIABONO, valor_rtm: 100000, valor_soat: 200000, total: 300000 } });
+    rutas("/abonos/20/recibo");
+    const recibo = await screen.findByRole("article", { name: "Recibo de abono" });
+    expect(recibo).toHaveTextContent("ABC12D, XYZ98E");
+    const detalle = within(recibo).getByRole("table", { name: "Detalle del abono" });
+    expect(within(detalle).getByRole("row", { name: /SOAT XYZ98E \$200\.000/ })).toBeInTheDocument();
+    expect(within(recibo).getByRole("row", { name: /Total \$300\.000/ })).toBeInTheDocument();
+  });
+});
+
+describe("Saldo de abonos por cliente imprimible", () => {
+  const SALDO = {
+    empresa: EMPRESA,
+    contacto: { nip: CONTACTO.nip, nombre: CONTACTO.nombre, celular: "3001234567", correo: "" },
+    generado_en: "2026-11-30T10:00:00-05:00",
+    generado_por: "CAJERO",
+    saldo_total: 250000,
+    saldo_por_moto: [
+      { placa: "ABC12D", saldo: 100000 },
+      { placa: "XYZ98E", saldo: 150000 },
+    ],
+    abonos: [{ ...MULTIABONO, usos: [USO] }],
+    usos: [],
+  };
+
+  it("se abre desde la ficha", async () => {
+    responderGet({ [`/contactos/${CONTACTO.nip}/ficha`]: ficha([ABONO]) });
+    rutas(`/contactos/${CONTACTO.nip}`);
+    expect(await screen.findByRole("link", { name: "Imprimir saldo" })).toHaveAttribute("href", `/abonos/saldo/${CONTACTO.nip}`);
+  });
+
+  it("muestra el saldo total, por moto y el detalle, y permite imprimir", async () => {
+    const imprimir = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    responderGet({ [`/abonos/saldo-cliente/${CONTACTO.nip}`]: SALDO });
+    rutas(`/abonos/saldo/${CONTACTO.nip}`);
+    const hoja = await screen.findByRole("article", { name: "Saldo de abonos" });
+    for (const texto of ["CHECK LTDA.", CONTACTO.nombre, "1.000.000.001", "Generado por CAJERO", "No. 20", "SOAT de ABC12D (77-SURA): $30.000"]) {
+      expect(hoja).toHaveTextContent(texto);
+    }
+    expect(within(hoja).getByRole("row", { name: /XYZ98E \$150\.000/ })).toBeInTheDocument();
+    expect(within(hoja).getByText(/Saldo total/)).toHaveTextContent("$250.000");
+    await userEvent.click(screen.getByRole("button", { name: "Imprimir" }));
+    expect(imprimir).toHaveBeenCalledOnce();
+  });
+});
+
+/** Permisos reales del rol «usuario» sobre abonos y contactos (cuentas.0003 y 0007). */
+const PERMISOS_USUARIO = [
+  "contactos.view_contacto",
+  "contactos.change_contacto",
+  "vehiculos.view_moto",
+  "revisiones.view_revision",
+  "revisiones.view_soat",
+  "abonos.view_abono",
+  "abonos.add_abono",
+  "abonos.usar_abono",
+  "abonos.ver_saldo_cliente",
+];
+
+describe("Abonos con el rol usuario", () => {
+  it("no ve editar ni anular abonos, pero sí hacer efectivo", async () => {
+    sesion.permisos = PERMISOS_USUARIO;
+    responderGet({ [`/contactos/${CONTACTO.nip}/ficha`]: ficha([ABONO, ABONO_XYZ]) });
+    rutas(`/contactos/${CONTACTO.nip}`);
+    expect(await screen.findByRole("button", { name: "Hacer efectivo" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Editar abono/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Anular abono/ })).toBeNull();
+  });
+
+  it("por moto no deja valores negativos ni pasar del saldo de la moto", async () => {
+    sesion.permisos = PERMISOS_USUARIO;
+    responderGet({ [`/contactos/${CONTACTO.nip}/ficha`]: ficha([ABONO, ABONO_XYZ]) });
+    rutas(`/contactos/${CONTACTO.nip}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Hacer efectivo" }));
+    const dialogo = screen.getByRole("dialog", { name: "Hacer efectivo los abonos" });
+    await userEvent.click(within(dialogo).getByRole("radio", { name: /Valor por moto/ }));
+    const abc = within(dialogo).getByLabelText(/^Valor a usar de ABC12D/);
+    const xyz = within(dialogo).getByLabelText(/^Valor a usar de XYZ98E/);
+    await userEvent.type(abc, "-5000");
+    await userEvent.type(xyz, "50001");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Hacer efectivo" }));
+    expect(within(dialogo).getByText("Escriba un valor mayor que cero, sin puntos.")).toBeInTheDocument();
+    expect(within(dialogo).getByText("No puede pasar de $50.000.")).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("en general tampoco deja valores negativos", async () => {
+    sesion.permisos = PERMISOS_USUARIO;
+    responderGet({ [`/contactos/${CONTACTO.nip}/ficha`]: ficha([ABONO]) });
+    rutas(`/contactos/${CONTACTO.nip}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Hacer efectivo" }));
+    const dialogo = screen.getByRole("dialog", { name: "Hacer efectivo los abonos" });
+    await userEvent.type(within(dialogo).getByLabelText(/^Valor a usar/), "-100");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Hacer efectivo" }));
+    expect(within(dialogo).getByText("Escriba un valor mayor que cero, sin puntos.")).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
   });
 });

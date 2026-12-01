@@ -129,6 +129,9 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
       try {
         await refrescarSesion(apiClient);
         ultimaRenovacion.current = Date.now();
+        // Se recargan también los permisos: si el administrador le cambió el rol, la interfaz deja de mostrar
+        // lo que ya no puede hacer (el servidor igual lo rechaza).
+        setUsuario(await cargarYo());
       } catch (error) {
         // Red caída o 5xx: se conserva la sesión y se reintenta luego; solo 401/403 la cierra.
         if (esSesionExpirada(error)) limpiar();

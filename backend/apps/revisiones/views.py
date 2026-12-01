@@ -26,7 +26,9 @@ DIAS_VENCIMIENTO_PROXIMO = 30
 
 
 class AnulableMixin:
-    """Anulación en lugar de borrado físico."""
+    """Anulación en lugar de borrado físico. Anular exige el permiso de editar, no el de crear."""
+
+    acciones_de_edicion = ("anular",)
 
     @extend_schema(summary="Anular", request=None)
     @action(detail=True, methods=["post"])

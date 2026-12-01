@@ -44,10 +44,24 @@ export function DialogoAnularAbono({ abono, alCerrar }: { abono: Abono | undefin
   );
 }
 
-/** Saldo disponible por placa (solo abonos activos con saldo). */
+/** Una línea del recibo como se muestra: tipo, moto, valor, lo usado y el saldo. */
+export type LineaVista = { id: number; tipo_nombre: string; placa: string; valor: number; usado: number; saldo: number };
+
+/** Las líneas del recibo; un abono sin líneas (respuesta antigua) cuenta como una sola línea. */
+export function lineasDe(abono: Abono): LineaVista[] {
+  if (abono.lineas.length === 0) {
+    return [{ id: 0, tipo_nombre: abono.tipo_nombre, placa: abono.placa, valor: abono.valor, usado: abono.valor_usado, saldo: abono.saldo }];
+  }
+  return abono.lineas.map((l) => ({ ...l, usado: abono.estado === "anulado" ? 0 : l.valor - l.saldo }));
+}
+
+/** Saldo disponible por placa (solo líneas de abonos activos con saldo). */
 export function saldosPorPlaca(abonos: readonly Abono[]): Map<string, number> {
   const saldos = new Map<string, number>();
-  for (const a of abonos) if (a.estado === "activo" && a.saldo > 0) saldos.set(a.placa, (saldos.get(a.placa) ?? 0) + a.saldo);
+  for (const a of abonos) {
+    if (a.estado !== "activo") continue;
+    for (const l of lineasDe(a)) if (l.saldo > 0) saldos.set(l.placa, (saldos.get(l.placa) ?? 0) + l.saldo);
+  }
   return saldos;
 }
 
@@ -138,7 +152,8 @@ export function DialogoHacerEfectivo({
       const filas: { placa: string; valor: number }[] = [];
       for (const [p, saldo] of saldos) {
         const pesos = leerPesos(porMoto[p] ?? "");
-        if (Number.isNaN(pesos)) nuevos[`moto-${p}`] = "Escriba el valor sin puntos.";
+        // Un valor negativo o con letras no es válido: solo pesos enteros mayores que cero y hasta el saldo de la moto.
+        if (Number.isNaN(pesos)) nuevos[`moto-${p}`] = "Escriba un valor mayor que cero, sin puntos.";
         else if (pesos > saldo) nuevos[`moto-${p}`] = `No puede pasar de ${formatearPesos(saldo)}.`;
         else if (pesos > 0) filas.push({ placa: p, valor: pesos });
       }

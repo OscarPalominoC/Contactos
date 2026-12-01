@@ -167,9 +167,11 @@ export function FormularioRevision({
       nro_solicitud_runt: datos.nro_solicitud_runt,
       nro_autodeclaracion_runt: datos.nro_autodeclaracion_runt,
       estado: datos.estado,
+      // Al editar se puede corregir un número mal digitado: el servidor mueve los abonos al número nuevo.
+      certificado: datos.certificado,
     };
     if (!edicion) {
-      Object.assign(cuerpo, { certificado: datos.certificado, placa: datos.placa, presentante_diferente: diferente });
+      Object.assign(cuerpo, { placa: datos.placa, presentante_diferente: diferente });
       if (datosPresentante) cuerpo.presentante = cuerpoSarlaft(datosPresentante, { conNip: true });
     }
     guardar.mutate(cuerpo, {
@@ -205,7 +207,6 @@ export function FormularioRevision({
             value={valores.certificado}
             onChange={cambiar("certificado")}
             error={errores.certificado}
-            disabled={edicion}
             obligatorio
           />
           {!edicion && propietario && (

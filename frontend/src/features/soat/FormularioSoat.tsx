@@ -55,7 +55,7 @@ export function FormularioSoat({
   useEffect(() => {
     if (soat === undefined) return;
     reset();
-    const [numero = "", aseguradora = ""] = soat ? [soat.soat.slice(0, soat.soat.lastIndexOf("-")), soat.aseguradora] : [];
+    const [numero = "", aseguradora = ""] = soat ? [soat.soat.includes("-") ? soat.soat.slice(0, soat.soat.lastIndexOf("-")) : soat.soat, soat.aseguradora] : [];
     setValores({
       numero: soat ? numero : "",
       aseguradora: soat ? aseguradora : "MUNDIAL",
@@ -74,8 +74,11 @@ export function FormularioSoat({
       fecha_soat: datos.fecha_soat,
       fecha_venc_soat: nulo(datos.fecha_venc_soat),
       estado: datos.estado,
+      // Al editar se puede corregir el número o la aseguradora: el servidor mueve los abonos a la póliza nueva.
+      numero: datos.numero,
+      aseguradora: datos.aseguradora,
     };
-    if (!edicion) Object.assign(cuerpo, { numero: datos.numero, aseguradora: datos.aseguradora, placa: datos.placa });
+    if (!edicion) cuerpo.placa = datos.placa;
     guardar.mutate(cuerpo, { onError: erroresServidor });
   };
 
@@ -89,13 +92,12 @@ export function FormularioSoat({
       error={guardar.error}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <CampoTexto etiqueta="Número de póliza" value={valores.numero} onChange={cambiar("numero")} error={errores.numero} disabled={edicion} obligatorio />
+        <CampoTexto etiqueta="Número de póliza" value={valores.numero} onChange={cambiar("numero")} error={errores.numero} obligatorio />
         <CampoTexto
           etiqueta="Aseguradora"
           value={valores.aseguradora}
           onChange={cambiar("aseguradora")}
           error={errores.aseguradora}
-          disabled={edicion}
           list="aseguradoras"
           obligatorio
         />

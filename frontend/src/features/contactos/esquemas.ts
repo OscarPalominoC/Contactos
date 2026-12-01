@@ -27,16 +27,19 @@ export type FormularioContacto = z.input<typeof formularioContactoSchema>;
 /**
  * Cuerpo para la API. El nombre completo lo arma el servidor con nombres y apellidos.
  * Con fecha de nacimiento, el servidor deriva día y mes; sin ella se envía el cumpleaños (día y mes) elegido aparte.
+ * Las preferencias de contacto van solo al crear: al editar se cambian aparte, en la ficha.
  */
 export function cuerpoContacto(datos: z.output<typeof formularioContactoSchema>, edicion: boolean): Record<string, unknown> {
   const cuerpo: Record<string, unknown> = {
     ...cuerpoSarlaft(datos as ValoresSarlaft, { conNip: !edicion }),
     telefono: datos.telefono,
     estado: datos.estado,
-    contactar_cumpleanos: datos.contactar_cumpleanos,
-    contactar_soat: datos.contactar_soat,
-    contactar_rtm: datos.contactar_rtm,
   };
+  if (!edicion) {
+    cuerpo.contactar_cumpleanos = datos.contactar_cumpleanos;
+    cuerpo.contactar_soat = datos.contactar_soat;
+    cuerpo.contactar_rtm = datos.contactar_rtm;
+  }
   if (!datos.fecha_nacimiento) {
     cuerpo.dia_nac = datos.dia_nac === "" ? null : Number(datos.dia_nac);
     cuerpo.mes_nac = datos.mes_nac === "" ? null : Number(datos.mes_nac);

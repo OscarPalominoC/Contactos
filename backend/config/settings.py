@@ -9,7 +9,7 @@ from pathlib import Path
 
 import environ
 
-from config.validacion import EMPRESAS, validar_admin_url, validar_empresa
+from config.validacion import EMPRESAS, proteccion_reintentos, validar_admin_url, validar_empresa
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -60,6 +60,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "apps.comun.middleware.RequestIdMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "csp.middleware.CSPMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -91,6 +92,8 @@ TEMPLATES = [
 
 DATABASES = {"default": env.db("DATABASE_URL")}
 DATABASES["default"]["CONN_MAX_AGE"] = 60
+# Si la base se reinició, la conexión guardada se descarta y se abre otra (sin 500 ni «sin conexión»).
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 DATABASES["default"]["ATOMIC_REQUESTS"] = True
 
 AUTH_USER_MODEL = "cuentas.Usuario"
@@ -114,7 +117,8 @@ SESION_DIAS: int = env.int("SESION_DIAS", default=30)
 CLAVE_TEMPORAL_PUBLICA = "CheckLTDA!"
 CLAVE_TEMPORAL_INICIAL: str = env.str("CLAVE_TEMPORAL_INICIAL", default=CLAVE_TEMPORAL_PUBLICA)
 
-# django-axes: 5 intentos fallidos bloquean nip + IP durante 1 hora.
+# django-axes: 5 intentos fallidos bloquean nip + IP durante 1 hora (fuera de local; en local no hay bloqueo).
+AXES_ENABLED, LIMITES_PETICIONES = proteccion_reintentos(ENVIRONMENT)
 AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = 1
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
@@ -151,7 +155,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "EXCEPTION_HANDLER": "apps.comun.errores.manejador_problemas",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "DEFAULT_THROTTLE_RATES": {"autenticacion": "10/min", "usuario": "600/min"},
+    "DEFAULT_THROTTLE_RATES": LIMITES_PETICIONES,
     "DEFAULT_THROTTLE_CLASSES": ["apps.comun.limites.LimiteUsuario"],
     "UNAUTHENTICATED_USER": None,
 }
