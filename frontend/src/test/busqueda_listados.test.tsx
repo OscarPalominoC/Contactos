@@ -7,7 +7,7 @@ import { PaginaLlamadas } from "../features/llamadas/PaginaLlamadas";
 import { PaginaMotos } from "../features/motos/PaginaMotos";
 import { PaginaRevisiones } from "../features/revisiones/PaginaRevisiones";
 import { PaginaSoat } from "../features/soat/PaginaSoat";
-import { hoyBogota, sumarDias } from "../utils/formatters";
+import { hoyBogota } from "../utils/formatters";
 import { CONTACTO, paginado, renderizar, YO_ADMIN } from "./utilidades";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
@@ -218,14 +218,14 @@ describe("Listados solo de búsqueda", () => {
 });
 
 describe("Llamadas por vencimiento", () => {
-  it.each(["rtm", "soat"] as const)("%s: pendientes salen de los vencimientos (hoy a 30 días) con enlaces y botón de llamar", async (pestana) => {
+  it.each(["rtm", "soat"] as const)("%s: pendientes salen de los vencimientos de hoy con enlaces y botón de llamar", async (pestana) => {
     api.post.mockResolvedValue({ data: LLAMADA_PLACA });
     renderizar(<PaginaLlamadas />, { ruta: `/llamadas?pestana=${pestana}` });
     const ruta = `/llamadas-${pestana}/por-llamar`;
     const placa = await screen.findByRole("link", { name: "ABC12D" });
     expect(placa).toHaveAttribute("href", "/motos/ABC12D");
     const hoy = hoyBogota();
-    expect(ultimosParametros(ruta)).toMatchObject({ "filter[desde]": hoy, "filter[hasta]": sumarDias(hoy, 30) });
+    expect(ultimosParametros(ruta)).toMatchObject({ "filter[desde]": hoy, "filter[hasta]": hoy });
     expect(rutasPedidas()).not.toContain(`/llamadas-${pestana}`);
     expect(screen.getByRole("link", { name: "CLIENTE DE PRUEBA" })).toHaveAttribute("href", `/contactos/${CONTACTO.nip}`);
     expect(screen.getByText("Sin llamar")).toBeInTheDocument();
@@ -270,12 +270,12 @@ describe("Llamadas por vencimiento", () => {
     expect(screen.queryByText("RTM y SOAT el mismo día")).toBeNull();
   });
 
-  it("al limpiar el rango vuelve a hoy + 30 días", async () => {
+  it("al limpiar el rango vuelve a hoy", async () => {
     renderizar(<PaginaLlamadas />, { ruta: "/llamadas?pestana=rtm" });
     await screen.findByRole("link", { name: "ABC12D" });
     await userEvent.click(screen.getByRole("button", { name: "Limpiar fechas" }));
     const hoy = hoyBogota();
-    await waitFor(() => expect(ultimosParametros("/llamadas-rtm/por-llamar")).toMatchObject({ "filter[desde]": hoy, "filter[hasta]": sumarDias(hoy, 30) }));
+    await waitFor(() => expect(ultimosParametros("/llamadas-rtm/por-llamar")).toMatchObject({ "filter[desde]": hoy, "filter[hasta]": hoy }));
   });
 
   it("el historial muestra la placa como enlace al vehículo", async () => {

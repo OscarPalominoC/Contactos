@@ -151,7 +151,7 @@ describe("Contactos", () => {
     await userEvent.type(screen.getByLabelText("Buscar por documento, nombre o placa"), "cliente");
     expect(await screen.findByText("CLIENTE DE PRUEBA")).toBeInTheDocument();
     expect(screen.getByText("15 de mayo")).toBeInTheDocument();
-    expect(screen.getByText("300 000 0000")).toBeInTheDocument();
+    expect(screen.getByText("3000000000")).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText("Estado"), "inhabilitado");
     await waitFor(() =>

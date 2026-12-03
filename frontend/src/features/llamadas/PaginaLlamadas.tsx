@@ -24,7 +24,7 @@ import {
   type PorLlamar,
 } from "../../services/esquemas";
 import { useAccion, useGuardar, useLista } from "../../utils/consultas";
-import { cumpleanos, formatearDocumento, formatearFecha, formatearFechaHora, formatearTelefono, hoyBogota, normalizarPlaca, sumarDias } from "../../utils/formatters";
+import { cumpleanos, formatearDocumento, formatearFecha, formatearFechaHora, formatearTelefono, hoyBogota, normalizarPlaca } from "../../utils/formatters";
 import { useTitulo } from "../../utils/hooks";
 import { DialogoFormulario, useFormulario } from "../formulario";
 
@@ -46,9 +46,6 @@ function consultasAInvalidar(recurso: string): string[] {
   const otro = recurso === "llamadas-rtm" ? "llamadas-soat" : recurso === "llamadas-soat" ? "llamadas-rtm" : null;
   return otro ? [...base, otro, `${otro}/por-llamar`] : base;
 }
-
-/** Horizonte por defecto de las llamadas por vencimiento (igual al del tablero). */
-const DIAS_HORIZONTE = 30;
 
 /** Clientes fieles: con RTM o SOAT comprado en la empresa en los últimos N años. */
 const OPCIONES_FIELES = [1, 2, 3, 4, 5].map((n) => ({ valor: String(n), texto: n === 1 ? "Último año" : `Últimos ${n} años` }));
@@ -283,9 +280,10 @@ function ListaPorVencimiento({
   alIntentar: (fila: PorLlamar) => void;
 }) {
   const hoy = hoyBogota();
-  const porDefecto = { desde: hoy, hasta: sumarDias(hoy, DIAS_HORIZONTE) };
+  // Por defecto, los vencimientos de hoy (pedido de CHECK LTDA., 2026-12-02).
+  const porDefecto = { desde: hoy, hasta: hoy };
   const [rango, setRango] = useState<RangoFechas>(porDefecto);
-  // Sin fechas se vuelve al horizonte por defecto: la lista siempre tiene un rango acotado.
+  // Sin fechas se vuelve a hoy: la lista siempre tiene un rango acotado.
   const cambiarRango = (r: RangoFechas) => setRango(r.desde || r.hasta ? r : porDefecto);
   const lista = useLista(`${config.recurso}/por-llamar`, porLlamarSchema, { desde: rango.desde, hasta: rango.hasta });
   const { reiniciarPagina } = lista;
@@ -367,10 +365,15 @@ function Historial({
   puedeEditar: boolean;
   alIntentar: (llamada: { id: string; titulo: string }) => void;
 }) {
-  const [rango, setRango] = useState<RangoFechas>({ desde: "", hasta: "" });
+  // Por defecto, las llamadas hechas hoy; con «Limpiar fechas» se ve toda la bitácora.
+  const hoy = hoyBogota();
+  const [rango, setRango] = useState<RangoFechas>({ desde: hoy, hasta: hoy });
   const [estado, setEstado] = useState("");
-  const filtros = { estado, desde: rango.desde, hasta: rango.hasta };
   const esCumple = config.id === "cumpleanos";
+  // Cumpleaños guarda la fecha de la llamada; RTM y SOAT, la del vencimiento: ahí se filtra por el día del último intento.
+  const filtros = esCumple
+    ? { estado, desde: rango.desde, hasta: rango.hasta }
+    : { estado, llamada_desde: rango.desde, llamada_hasta: rango.hasta };
   const cumple = useLista("llamadas-cumpleanos", llamadaCumpleanosSchema, filtros, 25, { habilitada: esCumple });
   const placa = useLista(esCumple ? "llamadas-rtm" : config.recurso, llamadaPlacaSchema, filtros, 25, { habilitada: !esCumple });
   const { reiniciarPagina: reiniciarCumple } = cumple;
@@ -411,6 +414,7 @@ function Historial({
   const columnasPlaca: Columna<LlamadaPlaca>[] = [
     { clave: "fecha", titulo: "Fecha objetivo", celda: (l) => formatearFecha(l.fecha), ordenable: "fecha" },
     { clave: "placa", titulo: "Placa", celda: (l) => <EnlacePlaca placa={l.placa} /> },
+    { clave: "llamada", titulo: "Última llamada", celda: (l) => (l.actualizado_en ?? l.creado_en ? formatearFechaHora(l.actualizado_en ?? l.creado_en) : "—") },
     ...comunes<LlamadaPlaca>(),
     {
       clave: "acciones",
@@ -434,7 +438,14 @@ function Historial({
   return (
     <Tarjeta titulo={`Historial de llamadas de ${config.texto}`}>
       <div role="search" aria-label={`Filtros de ${config.texto}`} className="mb-4 grid grid-cols-1 items-end gap-4 md:grid-cols-3">
-        <SelectorRangoFechas desde={rango.desde} hasta={rango.hasta} alCambiar={setRango} />
+        <SelectorRangoFechas
+          desde={rango.desde}
+          hasta={rango.hasta}
+          alCambiar={setRango}
+          leyenda="Fecha de la llamada"
+          etiquetaDesde="Llamada desde"
+          etiquetaHasta="Llamada hasta"
+        />
         <CampoSeleccion etiqueta="Estado" value={estado} onChange={(e) => setEstado(e.target.value)} vacio="Todos" opciones={OPCIONES_ESTADO} />
       </div>
       {esCumple ? (

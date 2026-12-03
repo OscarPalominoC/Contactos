@@ -42,6 +42,7 @@ TIPOS_VEHICULO = [
     ("cuatrimoto", "Cuatrimoto"),
     ("ciclomotor", "Ciclomotor"),
     ("mototriciclo", "Mototriciclo"),
+    ("automovil", "Automóvil"),
 ]
 CILINDRAJE_MAXIMO = 2000
 

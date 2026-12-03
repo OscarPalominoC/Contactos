@@ -166,6 +166,22 @@ describe("Contacto con el formato de la planilla SARLAFT", () => {
     expect(screen.getByRole("dialog", { name: "Editar contacto" })).toBeInTheDocument();
   });
 
+  it.each([
+    ["JUAN CARLOS PEREZ GOMEZ", "JUAN CARLOS", "PEREZ GOMEZ"],
+    ["ANA PEREZ GOMEZ", "ANA", "PEREZ GOMEZ"],
+    ["LUIS PEREZ", "LUIS", "PEREZ"],
+    ["CLIENTE", "CLIENTE", ""],
+  ])("al editar el SARLAFT de %s ya aparece el nombre en Nombres y Apellidos", async (nombre, nombres, apellidos) => {
+    const legado = { ...CONTACTO_LEGADO, nombre };
+    responderGet({ [`/contactos/${legado.nip}/ficha`]: ficha(legado, []), "/contactos/sarlaft/opciones": OPCIONES_SARLAFT });
+    rutaFicha(legado.nip);
+    const aviso = await screen.findByRole("dialog", { name: "Actualización SARLAFT pendiente" });
+    await userEvent.click(within(aviso).getByRole("button", { name: "Actualizar ahora" }));
+    const dialogo = screen.getByRole("dialog", { name: "Editar contacto" });
+    expect(within(dialogo).getByLabelText(/^Nombres/)).toHaveValue(nombres);
+    expect(within(dialogo).getByLabelText(/^Apellidos/)).toHaveValue(apellidos);
+  });
+
   it("un cliente completo no ve el aviso", async () => {
     responderGet({ [`/contactos/${CONTACTO.nip}/ficha`]: ficha(CONTACTO, [MOTO]) });
     rutaFicha(CONTACTO.nip);
@@ -194,8 +210,9 @@ describe("Ficha del contacto: agregar moto, RTM y SOAT", () => {
     const dialogo = screen.getByRole("dialog", { name: "Nueva moto" });
     const cliente = within(dialogo).getByRole("group", { name: "Cliente" });
     expect(cliente).toHaveTextContent(CONTACTO.nombre);
-    expect(cliente).toHaveTextContent("1.000.000.001");
-    expect(cliente).toHaveTextContent("300 000 0000");
+    expect(cliente).toHaveTextContent("1000000001");
+    expect(cliente).toHaveTextContent("3000000000");
+    expect(within(within(dialogo).getByLabelText("Tipo de vehículo")).getByRole("option", { name: "Automóvil" })).toHaveValue("automovil");
     expect(within(dialogo).queryByLabelText(/Documento del propietario/)).toBeNull();
 
     await userEvent.type(within(dialogo).getByLabelText(/Placa/), "new12a");

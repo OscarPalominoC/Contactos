@@ -5,10 +5,12 @@ contacto (o titular de la moto) está habilitado y autoriza ese canal. `consenti
 sin ocultar el historial.
 """
 
+from datetime import date
 from typing import Any
 
 import django_filters
 from django.db.models import Case, IntegerField, Q, Value, When
+from django.db.models.functions import Coalesce, TruncDate
 
 from apps.comun.fechas_util import ANO_MAXIMO, ANO_MINIMO
 from apps.llamadas.models import ESTADOS_LLAMADA, LlamadaCumpleanos, LlamadaRtm, LlamadaSoat
@@ -64,6 +66,19 @@ class _FiltroLlamadasPlaca(django_filters.FilterSet):  # type: ignore[misc]
         method="filtrar_consentimiento", help_text="El titular de la moto autoriza este canal."
     )
 
+    # Día en que se hizo la llamada (último intento; si no hay, cuando se creó). Las del legado sin fecha no entran.
+    llamada_desde = django_filters.DateFilter(
+        method="filtrar_dia_llamada", help_text="Llamada hecha desde (AAAA-MM-DD)."
+    )
+    llamada_hasta = django_filters.DateFilter(
+        method="filtrar_dia_llamada", help_text="Llamada hecha hasta (AAAA-MM-DD)."
+    )
+
+    def filtrar_dia_llamada(self, queryset: Any, name: str, value: date) -> Any:
+        operador = "gte" if name == "llamada_desde" else "lte"
+        dia = Coalesce("actualizado_en", "creado_en")
+        return queryset.annotate(_dia_llamada=TruncDate(dia)).filter(**{f"_dia_llamada__{operador}": value})
+
     def filtrar_consentimiento(self, queryset: Any, name: str, value: bool) -> Any:
         return queryset.filter(**{f"moto__contacto__{self.campo_consentimiento}": value})
 
@@ -83,7 +98,17 @@ class FiltroLlamadasRtm(_FiltroLlamadasPlaca):
 
     class Meta:
         model = LlamadaRtm
-        fields = ["fecha", "desde", "hasta", "estado", "placa", "pendiente", "consentimiento"]
+        fields = [
+            "fecha",
+            "desde",
+            "hasta",
+            "llamada_desde",
+            "llamada_hasta",
+            "estado",
+            "placa",
+            "pendiente",
+            "consentimiento",
+        ]
 
 
 class FiltroLlamadasSoat(_FiltroLlamadasPlaca):
@@ -91,4 +116,14 @@ class FiltroLlamadasSoat(_FiltroLlamadasPlaca):
 
     class Meta:
         model = LlamadaSoat
-        fields = ["fecha", "desde", "hasta", "estado", "placa", "pendiente", "consentimiento"]
+        fields = [
+            "fecha",
+            "desde",
+            "hasta",
+            "llamada_desde",
+            "llamada_hasta",
+            "estado",
+            "placa",
+            "pendiente",
+            "consentimiento",
+        ]

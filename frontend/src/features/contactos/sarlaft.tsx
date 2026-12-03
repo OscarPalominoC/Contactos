@@ -129,12 +129,26 @@ export function validarSarlaft(datos: Record<CampoSarlaft, string>, ctx: z.Refin
 /** Bloque SARLAFT completo con documento (presentante de la RTM). */
 export const sarlaftSchema = z.object(formaSarlaft).superRefine(validarSarlaft);
 
+/**
+ * Separa el nombre completo del software antiguo en nombres y apellidos, con el orden colombiano «nombres apellidos»:
+ * las dos últimas palabras son los apellidos (una sola si el nombre tiene dos palabras). Es solo una propuesta que la
+ * persona revisa en el formulario antes de guardar.
+ */
+export function separarNombre(nombre: string): { nombres: string; apellidos: string } {
+  const palabras = nombre.trim().split(/\s+/).filter(Boolean);
+  if (palabras.length <= 1) return { nombres: palabras.join(""), apellidos: "" };
+  const corte = palabras.length === 2 ? 1 : palabras.length - 2;
+  return { nombres: palabras.slice(0, corte).join(" "), apellidos: palabras.slice(corte).join(" ") };
+}
+
 export function sarlaftDesdeContacto(c: Contacto): ValoresSarlaft {
   const valores = { ...VACIO_SARLAFT };
   for (const campo of CAMPOS_SARLAFT) {
     const valor = (c as Record<string, unknown>)[campo];
     valores[campo] = typeof valor === "string" ? valor : "";
   }
+  // Contacto del legado sin nombres ni apellidos: se proponen desde su nombre para no tener que escribirlo otra vez.
+  if (!valores.nombres && !valores.apellidos && c.nombre) Object.assign(valores, separarNombre(c.nombre));
   return valores;
 }
 

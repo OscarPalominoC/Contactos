@@ -108,3 +108,21 @@ def test_tablero_ignora_cumpleanos_sin_consentimiento(api_usuario: ClienteApi) -
         nip="A2", nombre="SIN PERMISO", dia_nac=hoy.day, mes_nac=hoy.month, contactar_cumpleanos=False
     )
     assert api_usuario.get("/api/v1/tablero").json()["cumpleanos_hoy"] == 1
+
+
+@pytest.mark.django_db
+class TestHistorialPorFechaDeLlamada:
+    """El historial de RTM y SOAT se filtra por el día en que se hizo la llamada (último intento), no por el vencimiento."""
+
+    @pytest.mark.parametrize(("recurso", "modelo"), [("llamadas-rtm", LlamadaRtm), ("llamadas-soat", LlamadaSoat)])
+    def test_filtra_por_el_dia_de_la_llamada(self, api_usuario: ClienteApi, recurso: str, modelo: Any) -> None:
+        moto("AAA11A", contacto("1"))
+        hoy = timezone.localdate()
+        vence = hoy + timedelta(days=20)
+        modelo.objects.create(id=f"AAA11A.{vence}", moto_id="AAA11A", fecha=vence, actualizado_en=en_bogota(hoy))
+        ayer = hoy - timedelta(days=1)
+        modelo.objects.create(id=f"AAA11A.{ayer}", moto_id="AAA11A", fecha=ayer, creado_en=en_bogota(ayer))
+        modelo.objects.create(id="AAA11A.2020-01-01", moto_id="AAA11A", fecha=date(2020, 1, 1))  # legado sin fecha
+        assert ids(api_usuario, recurso, llamada_desde=str(hoy), llamada_hasta=str(hoy)) == {f"AAA11A.{vence}"}
+        assert ids(api_usuario, recurso, llamada_desde=str(ayer), llamada_hasta=str(ayer)) == {f"AAA11A.{ayer}"}
+        assert len(ids(api_usuario, recurso)) == 3

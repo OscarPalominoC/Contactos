@@ -51,6 +51,7 @@ export const TIPOS_VEHICULO = [
   { valor: "cuatrimoto", texto: "Cuatrimoto" },
   { valor: "ciclomotor", texto: "Ciclomotor" },
   { valor: "mototriciclo", texto: "Mototriciclo" },
+  { valor: "automovil", texto: "Automóvil" },
 ];
 
 /** Cliente al que se le agrega la moto desde su ficha: sus datos se muestran, no se editan. */

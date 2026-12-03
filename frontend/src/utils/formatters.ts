@@ -64,10 +64,9 @@ export function formatearNumero(valor: number | null | undefined): string {
   return valor == null ? "—" : formatoNumero.format(valor);
 }
 
-/** Cédula con separadores de miles si es numérica: 1096223757 → 1.096.223.757. */
+/** Documento de identidad tal cual, sin puntos de miles (pedido de CHECK LTDA., 2026-12-02): 1096223757. */
 export function formatearDocumento(valor: string | null | undefined): string {
-  if (!valor) return "—";
-  return /^\d+$/.test(valor) ? formatoNumero.format(Number(valor)) : valor;
+  return valor ? valor : "—";
 }
 
 /** Pesos sin decimales: 150000 → «$150.000». */
@@ -81,13 +80,13 @@ export function enmascararDocumento(valor: string | null | undefined): string {
   return valor.length <= 4 ? "****" : `****${valor.slice(-4)}`;
 }
 
-/** Celular colombiano: 3001234567 → 300 123 4567. */
+/**
+ * Teléfono sin espacios (pedido de CHECK LTDA., 2026-12-02): «300 123 4567» → 3001234567.
+ * Los recibos no lo usan: llevan los teléfonos de la sede tal como vienen del servidor.
+ */
 export function formatearTelefono(valor: string | null | undefined): string {
   if (!valor) return "—";
-  const digitos = valor.replace(/\D/g, "");
-  if (digitos.length === 10) return `${digitos.slice(0, 3)} ${digitos.slice(3, 6)} ${digitos.slice(6)}`;
-  if (digitos.length === 7) return `${digitos.slice(0, 3)} ${digitos.slice(3)}`;
-  return valor;
+  return valor.replace(/\s+/g, "");
 }
 
 /** Primer nombre con mayúscula inicial: «OSCAR EDUARDO PALOMINO» → «Oscar». */
