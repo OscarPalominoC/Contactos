@@ -37,6 +37,16 @@ const PESTANAS: { id: Pestana; texto: string; recurso: string; permiso: string }
   { id: "soat", texto: "SOAT", recurso: "llamadas-soat", permiso: "llamadas.add_llamadasoat" },
 ];
 
+/**
+ * Consultas a refrescar tras registrar una llamada. En RTM y SOAT también las del otro canal: si vencen el mismo
+ * día, la llamada realizada queda registrada en los dos (el servidor la copia) y sale de ambas listas de pendientes.
+ */
+function consultasAInvalidar(recurso: string): string[] {
+  const base = ["tablero", "ficha", "contactos", `${recurso}/por-llamar`];
+  const otro = recurso === "llamadas-rtm" ? "llamadas-soat" : recurso === "llamadas-soat" ? "llamadas-rtm" : null;
+  return otro ? [...base, otro, `${otro}/por-llamar`] : base;
+}
+
 /** Horizonte por defecto de las llamadas por vencimiento (igual al del tablero). */
 const DIAS_HORIZONTE = 30;
 
@@ -68,7 +78,7 @@ function DialogoNuevaLlamada({ pestana, inicial, alCerrar }: { pestana: Pestana;
     estado: "realizada",
     observacion: "",
   });
-  const guardar = useGuardar(config.recurso, esquema, { invalidar: ["tablero", "ficha", "contactos", `${config.recurso}/por-llamar`], alExito: alCerrar });
+  const guardar = useGuardar(config.recurso, esquema, { invalidar: consultasAInvalidar(config.recurso), alExito: alCerrar });
   const { reset } = guardar;
   const [errorDestino, setErrorDestino] = useState<string | undefined>();
 
@@ -133,7 +143,7 @@ function DialogoIntento({ recurso, llamada, alCerrar }: { recurso: string; llama
   const esquema = recurso === "llamadas-cumpleanos" ? llamadaCumpleanosSchema : llamadaPlacaSchema;
   const [estado, setEstado] = useState("realizada");
   const [observacion, setObservacion] = useState("");
-  const accion = useAccion(recurso, "intentos", esquema, { invalidar: ["tablero", "ficha", "contactos", `${recurso}/por-llamar`], alExito: alCerrar });
+  const accion = useAccion(recurso, "intentos", esquema, { invalidar: consultasAInvalidar(recurso), alExito: alCerrar });
   const { reset } = accion;
   useEffect(() => {
     if (llamada) {
@@ -282,7 +292,20 @@ function ListaPorVencimiento({
   useEffect(() => reiniciarPagina(), [rango, reiniciarPagina]);
 
   const columnas: Columna<PorLlamar>[] = [
-    { clave: "fecha", titulo: "Vencimiento", celda: (f) => formatearFecha(f.fecha) },
+    {
+      clave: "fecha",
+      titulo: "Vencimiento",
+      celda: (f) => (
+        <span className="flex flex-col items-start gap-1">
+          {formatearFecha(f.fecha)}
+          {f.rtm_y_soat_mismo_dia && (
+            <span className="insignia insignia-aviso" title="Una sola llamada: al quedar realizada sale de pendientes de RTM y de SOAT">
+              RTM y SOAT el mismo día
+            </span>
+          )}
+        </span>
+      ),
+    },
     { clave: "placa", titulo: "Placa", celda: (f) => <EnlacePlaca placa={f.placa} /> },
     { clave: "propietario", titulo: "Propietario", celda: (f) => <EnlaceContacto nip={f.propietario_nip} nombre={f.propietario_nombre} /> },
     { clave: "celular", titulo: "Celular", celda: (f) => formatearTelefono(f.celular) },

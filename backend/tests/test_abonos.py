@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from django.db import connection, transaction
+from django.utils import timezone
 
 from apps.abonos.models import Abono
 from apps.abonos.servicios import siguiente_consecutivo
@@ -155,6 +156,39 @@ class TestReciboYConsultas:
         assert recibo["valor_rtm"] is None
         assert recibo["total"] == 50000
         assert RegistroAuditoria.objects.filter(accion="ver_recibo", objeto_id="1").exists()
+
+    def test_recibo_de_motoestetica_con_sus_datos(
+        self, api_usuario: ClienteApi, moto_completa: Moto, settings: Any
+    ) -> None:
+        settings.EMPRESA = "motoestetica"
+        abono(api_usuario, moto_completa.placa)
+        settings.EMPRESA = "check_motos"  # el recibo sale con la sede donde se hizo, no con la del servidor
+        empresa = api_usuario.get("/api/v1/abonos/1/recibo").json()["empresa"]
+        assert empresa == {
+            "nombre": "CHECK LTDA.",
+            "nit": "900.225.272-8",
+            "direccion": "Cra. 28 #46-54 Barrio Palmira",
+            "ciudad": "Barrancabermeja",
+            "telefonos": "",
+            "celular": "323 242 5951 - 320 802 0798",
+        }
+
+    def test_cada_sede_tiene_encabezado_de_recibo(self) -> None:
+        from apps.abonos.recibo import EMPRESAS_RECIBO
+        from config.validacion import EMPRESAS
+
+        assert set(EMPRESAS_RECIBO) == set(EMPRESAS)
+
+    def test_informe_y_saldo_con_los_datos_de_la_sede_del_servidor(
+        self, api_admin: ClienteApi, moto_completa: Moto, settings: Any
+    ) -> None:
+        settings.EMPRESA = "motoestetica"
+        abono(api_admin, moto_completa.placa)
+        hoy = timezone.localdate().isoformat()
+        informe = api_admin.get("/api/v1/abonos/informe", {"desde": hoy, "hasta": hoy}).json()
+        saldo = api_admin.get(f"/api/v1/abonos/saldo-cliente/{moto_completa.contacto_id}").json()
+        assert informe["empresa"]["direccion"] == "Cra. 28 #46-54 Barrio Palmira"
+        assert saldo["empresa"]["celular"] == "323 242 5951 - 320 802 0798"
 
     def test_listado_por_placa_y_contacto(self, api_usuario: ClienteApi, moto_completa: Moto, moto: Moto) -> None:
         abono(api_usuario, moto_completa.placa)

@@ -60,7 +60,7 @@ export function PaginaSaldoCliente() {
               {empresa.direccion} · {empresa.ciudad}
             </p>
             <p className="text-sm">
-              Tels {empresa.telefonos} · Cel {empresa.celular}
+              {empresa.telefonos && `Tels ${empresa.telefonos} · `}Cel {empresa.celular}
             </p>
           </div>
           <div className="text-right">

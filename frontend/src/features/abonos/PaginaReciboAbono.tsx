@@ -66,7 +66,8 @@ export function PaginaReciboAbono() {
             <p className="text-sm">NIT {empresa.nit}</p>
             <p className="text-sm">{empresa.direccion}</p>
             <p className="text-sm">{empresa.ciudad}</p>
-            <p className="text-sm">Tels {empresa.telefonos}</p>
+            {/* Motoestética no tiene teléfonos fijos: la línea no se imprime. */}
+            {empresa.telefonos && <p className="text-sm">Tels {empresa.telefonos}</p>}
             <p className="text-sm">Cel {empresa.celular}</p>
           </div>
           <div className="text-right">

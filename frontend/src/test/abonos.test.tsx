@@ -112,6 +112,12 @@ const EMPRESA = {
   telefonos: "607 6111581 - 607 6224466",
   celular: "320 802 2087",
 };
+const EMPRESA_MOTOESTETICA = {
+  ...EMPRESA,
+  direccion: "Cra. 28 #46-54 Barrio Palmira",
+  telefonos: "",
+  celular: "323 242 5951 - 320 802 0798",
+};
 const RECIBO = { empresa: EMPRESA, leyenda: "NO SE HACE DEVOLUCIÓN DE DINERO", abono: ABONO, valor_soat: null, valor_rtm: 150000, total: 150000 };
 
 function ficha(abonos: unknown[] = []) {
@@ -432,6 +438,15 @@ describe("Recibo de abono imprimible", () => {
       window.__CHECK_CONFIG__ = undefined;
     }
   });
+  it("el recibo de Motoestética lleva su dirección y celulares, sin línea de teléfonos fijos", async () => {
+    responderGet({ "/abonos/15/recibo": { ...RECIBO, empresa: EMPRESA_MOTOESTETICA } });
+    rutas("/abonos/15/recibo");
+    const recibo = await screen.findByRole("article", { name: "Recibo de abono" });
+    expect(recibo).toHaveTextContent("Cra. 28 #46-54 Barrio Palmira");
+    expect(recibo).toHaveTextContent("Cel 323 242 5951 - 320 802 0798");
+    expect(recibo).not.toHaveTextContent("Tels");
+  });
+
   it("un recibo anulado lleva el sello", async () => {
     responderGet({ "/abonos/15/recibo": { ...RECIBO, abono: { ...ABONO, estado: "anulado", estado_nombre: "Anulado" } } });
     rutas("/abonos/15/recibo");
@@ -570,6 +585,15 @@ describe("Saldo de abonos por cliente imprimible", () => {
     expect(within(hoja).getByText(/Saldo total/)).toHaveTextContent("$250.000");
     await userEvent.click(screen.getByRole("button", { name: "Imprimir" }));
     expect(imprimir).toHaveBeenCalledOnce();
+  });
+
+  it("en Motoestética, sin teléfonos fijos, solo lleva los celulares", async () => {
+    responderGet({ [`/abonos/saldo-cliente/${CONTACTO.nip}`]: { ...SALDO, empresa: EMPRESA_MOTOESTETICA } });
+    rutas(`/abonos/saldo/${CONTACTO.nip}`);
+    const hoja = await screen.findByRole("article", { name: "Saldo de abonos" });
+    expect(hoja).toHaveTextContent("Cra. 28 #46-54 Barrio Palmira");
+    expect(hoja).toHaveTextContent("Cel 323 242 5951 - 320 802 0798");
+    expect(hoja).not.toHaveTextContent("Tels");
   });
 });
 

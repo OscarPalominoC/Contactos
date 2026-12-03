@@ -74,6 +74,7 @@ const POR_LLAMAR = {
   ...PROPIETARIO,
   celular: "3000000000",
   llamada_id: null,
+  rtm_y_soat_mismo_dia: false,
   estado: "sin_llamar",
   num_llamadas: 0,
   observacion: "",
@@ -246,6 +247,27 @@ describe("Llamadas por vencimiento", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Registrar intento" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/llamadas-rtm/ABC12D.2026-11-20/intentos", expect.anything(), expect.anything()));
     DATOS["/llamadas-rtm/por-llamar"] = paginado([POR_LLAMAR]);
+  });
+
+  it.each(["rtm", "soat"] as const)("%s: marca la placa con RTM y SOAT el mismo día y refresca ambas listas al registrar", async (pestana) => {
+    const otra = pestana === "rtm" ? "soat" : "rtm";
+    DATOS[`/llamadas-${pestana}/por-llamar`] = paginado([{ ...POR_LLAMAR, rtm_y_soat_mismo_dia: true }]);
+    api.post.mockResolvedValue({ data: LLAMADA_PLACA });
+    const { cliente } = renderizar(<PaginaLlamadas />, { ruta: `/llamadas?pestana=${pestana}` });
+    const invalidar = vi.spyOn(cliente, "invalidateQueries");
+    const fila = (await screen.findByRole("link", { name: "ABC12D" })).closest("tr") as HTMLElement;
+    expect(within(fila).getByText("RTM y SOAT el mismo día")).toBeInTheDocument();
+    await userEvent.click(within(fila).getByRole("button", { name: "Registrar llamada a ABC12D" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(invalidar).toHaveBeenCalledWith({ queryKey: [`llamadas-${otra}/por-llamar`] }));
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: [`llamadas-${otra}`] });
+    DATOS[`/llamadas-${pestana}/por-llamar`] = paginado([POR_LLAMAR]);
+  });
+
+  it("sin coincidencia de vencimientos no muestra la marca", async () => {
+    renderizar(<PaginaLlamadas />, { ruta: "/llamadas?pestana=rtm" });
+    await screen.findByRole("link", { name: "ABC12D" });
+    expect(screen.queryByText("RTM y SOAT el mismo día")).toBeNull();
   });
 
   it("al limpiar el rango vuelve a hoy + 30 días", async () => {
