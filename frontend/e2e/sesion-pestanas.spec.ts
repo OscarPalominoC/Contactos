@@ -64,6 +64,8 @@ test.describe.serial("Sesión entre pestañas por HTTP en la red", () => {
     await primera.bringToFront();
     await primera.reload();
     await conSesion(primera);
+    // Recargar el tablero lo deja en el tablero (en main vive en /contactos, sin barra final).
+    await expect(primera.getByRole("heading", { level: 1, name: "Tablero" })).toBeVisible();
     await contexto.close();
   });
 

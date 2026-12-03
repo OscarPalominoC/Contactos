@@ -52,6 +52,9 @@ echo "==> Redirección a /contactos/"
 comprobar "/ redirige" "/contactos/" "$(ubicacion http://127.0.0.1:5173/)"
 comprobar "/login redirige" "/contactos/login" "$(ubicacion http://127.0.0.1:5173/login)"
 comprobar "/motos?x=1 conserva la consulta" "/contactos/motos?x=1" "$(ubicacion 'http://127.0.0.1:5173/motos?x=1')"
+# El tablero vive en /contactos (sin barra final): recargarlo no debe llevar a /contactos/contactos.
+comprobar "/contactos (tablero) redirige a /contactos/" "/contactos/" "$(ubicacion http://127.0.0.1:5173/contactos)"
+comprobar "/contactos?x=1 conserva la consulta" "/contactos/?x=1" "$(ubicacion 'http://127.0.0.1:5173/contactos?x=1')"
 comprobar "/contactos/login sirve la app" "" "$(ubicacion http://127.0.0.1:5173/contactos/login)"
 comprobar "config.js de la sede" 'window.__CHECK_CONFIG__ = { empresa: "check_motos" };' "$(pedir http://127.0.0.1:5173/contactos/config.js)"
 
