@@ -190,11 +190,34 @@ export function esSesionExpirada(error: unknown): boolean {
 const NOMBRE_CERROJO = "check-contactos-refresh";
 let refrescoEnCurso: Promise<string> | null = null;
 
+/** Reintentos cuando la cookie de refresco llegó pero fue rechazada (puede que otra pestaña acabe de rotarla). */
+const REINTENTOS_SESION_REVOCADA = 2;
+
+/** True si el refresco rechazó una cookie presente (401 `sesion-revocada`); sin cookie no se reintenta. */
+function esSesionRevocada(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401 && error.problema.type.endsWith("/sesion-revocada");
+}
+
+/** Espera aleatoria corta para que dos pestañas que reintentan no vuelvan a chocar. */
+function esperarAlAzar(): Promise<void> {
+  return new Promise((resolver) => setTimeout(resolver, 200 + Math.random() * 400));
+}
+
 async function renovarToken(cliente: AxiosInstance): Promise<string> {
   await asegurarCsrf(cliente);
-  const { data } = await cliente.post<RespuestaAcceso>("/auth/refresh");
-  tokenStore.set(data.access);
-  return data.access;
+  // Sin navigator.locks (http://<IP>, contexto no seguro) dos pestañas pueden renovar a la vez con la misma
+  // cookie: la primera la rota y a la segunda se la rechazan. El navegador ya guardó la cookie nueva, así que
+  // un reintento corto la usa y la sesión sigue. Si la sesión de verdad fue revocada, los reintentos fallan igual.
+  for (let intento = 0; ; intento++) {
+    try {
+      const { data } = await cliente.post<RespuestaAcceso>("/auth/refresh");
+      tokenStore.set(data.access);
+      return data.access;
+    } catch (error) {
+      if (intento >= REINTENTOS_SESION_REVOCADA || !esSesionRevocada(error)) throw error;
+      await esperarAlAzar();
+    }
+  }
 }
 
 /**

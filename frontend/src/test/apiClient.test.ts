@@ -1,5 +1,5 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, crearCliente, esCancelacion, esSesionExpirada, normalizarError, nuevoId, refrescarSesion, resolverBaseUrl } from "../services/apiClient";
 import { tokenStore } from "../services/tokenStore";
@@ -132,6 +132,48 @@ describe("cliente HTTP", () => {
     expect(a).toBe("t-unico");
     expect(b).toBe("t-unico");
     expect(llamadas.filter((l) => l.url === "/auth/refresh")).toHaveLength(1);
+  });
+
+  describe("pestañas que renuevan a la vez (sin navigator.locks, como por http://<IP>)", () => {
+    const revocada = () => ({ status: 401, data: { type: "/problemas/sesion-revocada", status: 401, detail: "La sesión expiró o fue revocada." } });
+    const sinCookie = () => ({ status: 401, data: { type: "/problemas/authentication_failed", status: 401, detail: "No hay sesión activa." } });
+    const renovaciones = (llamadas: Llamada[]) => llamadas.filter((l) => l.url === "/auth/refresh");
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      document.cookie = "XSRF-TOKEN=x".padEnd(40, "x");
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("si otra pestaña ya rotó la cookie, reintenta y conserva la sesión", async () => {
+      const { adapter, llamadas } = adaptador([revocada, () => ({ status: 200, data: { access: "t-nuevo", expira_en: 300 } })]);
+      const cliente = crearCliente();
+      cliente.defaults.adapter = adapter;
+      const promesa = refrescarSesion(cliente);
+      await vi.runAllTimersAsync();
+      await expect(promesa).resolves.toBe("t-nuevo");
+      expect(renovaciones(llamadas)).toHaveLength(2);
+    });
+
+    it("sin cookie de refresco no reintenta (no gasta el límite de peticiones)", async () => {
+      const { adapter, llamadas } = adaptador([sinCookie]);
+      const cliente = crearCliente();
+      cliente.defaults.adapter = adapter;
+      const promesa = refrescarSesion(cliente).catch((e: unknown) => e);
+      await vi.runAllTimersAsync();
+      expect(esSesionExpirada(await promesa)).toBe(true);
+      expect(renovaciones(llamadas)).toHaveLength(1);
+    });
+
+    it("una sesión de verdad revocada se cierra tras pocos reintentos", async () => {
+      const { adapter, llamadas } = adaptador([revocada]);
+      const cliente = crearCliente();
+      cliente.defaults.adapter = adapter;
+      const promesa = refrescarSesion(cliente).catch((e: unknown) => e);
+      await vi.runAllTimersAsync();
+      expect(esSesionExpirada(await promesa)).toBe(true);
+      expect(renovaciones(llamadas)).toHaveLength(3);
+    });
   });
 
   it("no expira la sesión ante error de red en refresh", async () => {
