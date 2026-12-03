@@ -103,6 +103,8 @@ def test_refresh_rota_y_rechaza_reuso(api: ClienteApi, admin_usuario: Usuario) -
     api.cookies[settings.REFRESH_COOKIE_NAME] = anterior
     reuso = api.post(REFRESH, **cabecera)
     assert reuso.status_code == 401
+    # Cookie presente pero rechazada: tipo propio, para que otra pestaña que perdió la carrera reintente.
+    assert reuso.json()["type"].endswith("/sesion-revocada")
 
 
 def test_refresh_sin_csrf_es_rechazado(api: ClienteApi, admin_usuario: Usuario) -> None:
@@ -111,7 +113,9 @@ def test_refresh_sin_csrf_es_rechazado(api: ClienteApi, admin_usuario: Usuario) 
 
 
 def test_refresh_sin_cookie(api: ClienteApi) -> None:
-    assert api.post(REFRESH, **csrf(api)).status_code == 401
+    respuesta = api.post(REFRESH, **csrf(api))
+    assert respuesta.status_code == 401
+    assert respuesta.json()["type"].endswith("/authentication_failed")
 
 
 def test_refresh_anonimo_es_401_sin_warning(api: ClienteApi, caplog: pytest.LogCaptureFixture) -> None:

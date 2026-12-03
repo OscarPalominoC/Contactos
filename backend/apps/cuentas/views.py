@@ -142,17 +142,21 @@ class RefreshView(VistaPublica):
             anterior = RefreshToken(token)  # type: ignore[arg-type]
             usuario = Usuario.objects.get(nip=anterior["sub"])
         except (TokenError, Usuario.DoesNotExist, KeyError):
-            return self._sin_sesion(request, "La sesión expiró o fue revocada.")
+            return self._sin_sesion(request, "La sesión expiró o fue revocada.", "sesion-revocada")
         if not usuario.is_active:
-            return self._sin_sesion(request, "La sesión expiró o fue revocada.")
+            return self._sin_sesion(request, "La sesión expiró o fue revocada.", "sesion-revocada")
         anterior.blacklist()
         return _respuesta_con_tokens(RefreshToken.for_user(usuario))
 
     @staticmethod
-    def _sin_sesion(request: Request, detalle: str) -> Response:
-        """401 RFC 7807 esperado (visita sin sesión): se registra como INFO, no como WARNING de django.request."""
-        registro.info("Refresco sin sesión válida: %s", request.path)
-        respuesta = problema(401, detalle, "authentication_failed", request.path)
+    def _sin_sesion(request: Request, detalle: str, tipo: str = "authentication_failed") -> Response:
+        """401 RFC 7807 esperado (visita sin sesión): se registra como INFO, no como WARNING de django.request.
+
+        `sesion-revocada` indica que la cookie llegó pero fue rechazada (vencida, revocada o ya rotada por otra
+        pestaña); el frontend la reintenta. Sin cookie, el tipo es `authentication_failed`.
+        """
+        registro.info("Refresco sin sesión válida (%s): %s", tipo, request.path)
+        respuesta = problema(401, detalle, tipo, request.path)
         respuesta["WWW-Authenticate"] = 'Bearer realm="api"'
         respuesta._has_been_logged = True  # type: ignore[attr-defined]
         return respuesta
