@@ -6,6 +6,10 @@ se toma su documento más reciente (sin anulados/duplicados); si la moto ya reno
 nuevo queda fuera del rango y no se le llama. Se excluye lo que ya tiene una llamada «realizada» para
 esa placa y fecha, y solo se incluyen titulares habilitados que autorizan el canal. Los intentos sin
 éxito se muestran con su llamada, al final de la lista.
+
+Si la RTM y el SOAT de una placa vencen el mismo día, la fila lo indica (`rtm_y_soat_mismo_dia`): es una
+sola llamada al cliente, y al registrarla «realizada» en un canal queda también realizada en el otro
+(ver `apps.llamadas.conjuntas`).
 """
 
 from dataclasses import dataclass
@@ -30,10 +34,22 @@ class Canal:
     vencimiento: str
     llamada: type[LlamadaRtm] | type[LlamadaSoat]
     consentimiento: str
+    nombre: str
+    motivo: str
 
 
-RTM = Canal(Revision, "certificado", "fecha_venc_certificado", LlamadaRtm, "contactar_rtm")
-SOAT = Canal(Soat, "soat", "fecha_venc_soat", LlamadaSoat, "contactar_soat")
+RTM = Canal(Revision, "certificado", "fecha_venc_certificado", LlamadaRtm, "contactar_rtm", "RTM", "rtmyg")
+SOAT = Canal(Soat, "soat", "fecha_venc_soat", LlamadaSoat, "contactar_soat", "SOAT", "soat")
+
+
+def otro_canal(canal: Canal) -> Canal:
+    return SOAT if canal == RTM else RTM
+
+
+def vence_el_mismo_dia(canal: Canal, moto: Any, fecha: Any) -> QuerySet[Any]:
+    """Documentos vigentes (sin anulados ni duplicados) del canal para esa placa que vencen en esa fecha."""
+    vigentes = canal.documento.objects.exclude(estado__in=ESTADOS_MANUALES)
+    return vigentes.filter(moto_id=moto, **{canal.vencimiento: fecha})
 
 
 def rango(parametros: Any) -> tuple[date, date]:
@@ -79,6 +95,7 @@ def por_llamar(canal: Canal, desde: date, hasta: date) -> QuerySet[Any]:
             llamada_estado=Subquery(llamadas.values("estado")[:1]),
             llamada_intentos=Subquery(llamadas.values("num_llamadas")[:1]),
             llamada_observacion=Subquery(llamadas.values("observacion")[:1]),
+            rtm_y_soat_mismo_dia=Exists(vence_el_mismo_dia(otro_canal(canal), OuterRef("moto_id"), OuterRef(venc))),
             _intentada=Case(
                 When(llamada_id__isnull=True, then=Value(0)), default=Value(1), output_field=IntegerField()
             ),
@@ -94,6 +111,9 @@ class PorLlamarSerializer(serializers.Serializer):  # type: ignore[type-arg]
     propietario_nombre = serializers.CharField()
     celular = serializers.CharField()
     llamada_id = serializers.CharField(allow_null=True)
+    rtm_y_soat_mismo_dia = serializers.BooleanField(
+        help_text="La RTM y el SOAT de la placa vencen el mismo día: una sola llamada para los dos."
+    )
     estado = serializers.SerializerMethodField()
     num_llamadas = serializers.SerializerMethodField()
     observacion = serializers.SerializerMethodField()

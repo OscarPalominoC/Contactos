@@ -9,6 +9,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.comun.vistas import BaseViewSet, auditar
+from apps.llamadas.conjuntas import registrar_conjunta
 from apps.llamadas.filtros import FiltroLlamadasCumpleanos, FiltroLlamadasRtm, FiltroLlamadasSoat
 from apps.llamadas.models import LlamadaCumpleanos, LlamadaRtm, LlamadaSoat
 from apps.llamadas.por_llamar import (
@@ -56,6 +57,9 @@ class IntentoMixin:
         llamada.actualizado_por = llamada.usuario
         llamada.save()
         auditar(request, "actualizar", llamada, {"intento": llamada.num_llamadas, "estado": llamada.estado})
+        canal: Canal | None = getattr(self, "canal", None)
+        if canal is not None:
+            registrar_conjunta(request, canal, llamada)
         cuerpo: Any = self.get_serializer(llamada).data  # type: ignore[attr-defined]
         return Response(cuerpo)
 
@@ -89,9 +93,20 @@ class LlamadaCumpleanosViewSet(IntentoMixin, BaseViewSet):
 
 
 class PorLlamarMixin:
-    """GET por-llamar: vencimientos del rango que aún no tienen llamada realizada (ver apps.llamadas.por_llamar)."""
+    """GET por-llamar: vencimientos del rango que aún no tienen llamada realizada (ver apps.llamadas.por_llamar).
+
+    Al crear o editar una llamada «realizada», la copia al otro canal si vencen el mismo día (apps.llamadas.conjuntas).
+    """
 
     canal: Canal
+
+    def perform_create(self, serializer: Any) -> None:
+        super().perform_create(serializer)  # type: ignore[misc]
+        registrar_conjunta(self.request, self.canal, serializer.instance)  # type: ignore[attr-defined]
+
+    def perform_update(self, serializer: Any) -> None:
+        super().perform_update(serializer)  # type: ignore[misc]
+        registrar_conjunta(self.request, self.canal, serializer.instance)  # type: ignore[attr-defined]
 
     @extend_schema(summary="Llamadas por hacer (desde los vencimientos)", responses=PorLlamarSerializer(many=True))
     @action(detail=False, methods=["get"], url_path="por-llamar")

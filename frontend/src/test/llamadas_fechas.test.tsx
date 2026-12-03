@@ -38,6 +38,7 @@ const POR_LLAMAR = {
   propietario_nombre: "CLIENTE DE PRUEBA",
   celular: "3000000000",
   llamada_id: null,
+  rtm_y_soat_mismo_dia: false,
   estado: "sin_llamar",
   num_llamadas: 0,
   observacion: "",

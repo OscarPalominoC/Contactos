@@ -7,7 +7,7 @@ from django.db.models import Count, Sum
 from django.utils import timezone
 
 from apps.abonos.models import TIPOS_ABONO, Abono, LineaAbono, UsoAbonos
-from apps.abonos.recibo import EMPRESA
+from apps.abonos.recibo import empresa
 from apps.abonos.serializers import AbonoSerializer, UsoAbonosSerializer
 from apps.contactos.models import Contacto
 
@@ -40,7 +40,7 @@ def datos_informe(desde: date, hasta: date) -> dict[str, Any]:
     validos = [a for a in abonos if a.estado != "anulado"]
     pendiente = Abono.objects.filter(estado="activo", saldo__gt=0).aggregate(cantidad=Count("pk"), valor=Sum("saldo"))
     return {
-        "empresa": EMPRESA,
+        "empresa": empresa(),
         "desde": desde.isoformat(),
         "hasta": hasta.isoformat(),
         "resumen": {
@@ -74,7 +74,7 @@ def datos_saldo_cliente(contacto: Contacto, generado_por: str) -> dict[str, Any]
     )
     saldo_por_moto = [{"placa": fila["placa"], "saldo": fila["saldo"]} for fila in por_moto]
     return {
-        "empresa": EMPRESA,
+        "empresa": empresa(),
         "contacto": {
             "nip": contacto.nip,
             "nombre": contacto.nombre,

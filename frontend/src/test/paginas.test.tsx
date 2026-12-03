@@ -93,6 +93,7 @@ const POR_LLAMAR = {
   propietario_nombre: "CLIENTE DE PRUEBA",
   celular: "3000000000",
   llamada_id: "ABC12D.2026-11-08",
+  rtm_y_soat_mismo_dia: false,
   estado: "no_realizada",
   num_llamadas: 2,
   observacion: "NO CONTESTA\nMENSAJE WHATSAPP",

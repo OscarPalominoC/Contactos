@@ -300,3 +300,84 @@ class TestPropietarioYBusqueda:
         assert orden("cumpleanos") == ["C", "B", "A"]
         assert orden("-cumpleanos") == ["A", "B", "C"]
         assert orden("celular") == ["A", "C", "B"]
+
+
+@pytest.mark.django_db
+class TestRtmYSoatElMismoDia:
+    """Si la RTM y el SOAT de una placa vencen el mismo día, es una sola llamada: se marca y la realizada saca ambas."""
+
+    VENCE = HOY + timedelta(days=5)
+
+    def _moto_con_ambos(self, placa: str = "AAA11A", vence_soat: date | None = None) -> None:
+        moto(placa, duenio(placa))
+        rtm(placa, self.VENCE)
+        soat(placa, vence_soat or self.VENCE)
+
+    def _pendientes(self, api: ClienteApi, recurso: str) -> list[dict[str, Any]]:
+        return por_llamar(api, recurso, desde=str(HOY), hasta=str(HOY + timedelta(days=30)))
+
+    def test_marca_las_filas_con_rtm_y_soat_el_mismo_dia(self, api_usuario: ClienteApi) -> None:
+        self._moto_con_ambos("AAA11A")
+        self._moto_con_ambos("BBB22B", vence_soat=self.VENCE + timedelta(days=2))
+        for recurso in ("llamadas-rtm", "llamadas-soat"):
+            marcas = {f["placa"]: f["rtm_y_soat_mismo_dia"] for f in self._pendientes(api_usuario, recurso)}
+            assert marcas == {"AAA11A": True, "BBB22B": False}
+
+    def test_no_cuenta_el_documento_anulado(self, api_usuario: ClienteApi) -> None:
+        moto("AAA11A", duenio("1"))
+        rtm("AAA11A", self.VENCE)
+        soat("AAA11A", self.VENCE, estado="ANULADO")
+        [fila] = self._pendientes(api_usuario, "llamadas-rtm")
+        assert fila["rtm_y_soat_mismo_dia"] is False
+
+    def test_realizada_en_soat_saca_tambien_la_rtm(self, api_usuario: ClienteApi) -> None:
+        self._moto_con_ambos()
+        respuesta = api_usuario.post(
+            "/api/v1/llamadas-soat",
+            {"placa": "AAA11A", "fecha": str(self.VENCE), "estado": "realizada", "observacion": "Agenda el lunes"},
+        )
+        assert respuesta.status_code == 201, respuesta.json()
+        assert self._pendientes(api_usuario, "llamadas-soat") == []
+        assert self._pendientes(api_usuario, "llamadas-rtm") == []
+        conjunta = LlamadaRtm.objects.get(id=f"AAA11A.{self.VENCE}")
+        assert conjunta.estado == "realizada"
+        assert "SOAT" in conjunta.observacion
+        historial = api_usuario.get("/api/v1/llamadas-rtm", {"filter[estado]": "realizada"}).json()["data"]
+        assert [ll["placa"] for ll in historial] == ["AAA11A"]
+
+    def test_intento_realizado_en_rtm_saca_tambien_el_soat(self, api_usuario: ClienteApi) -> None:
+        self._moto_con_ambos()
+        creada = api_usuario.post(
+            "/api/v1/llamadas-rtm",
+            {"placa": "AAA11A", "fecha": str(self.VENCE), "estado": "ocupada", "observacion": ""},
+        )
+        assert creada.status_code == 201, creada.json()
+        LlamadaSoat.objects.create(id=f"AAA11A.{self.VENCE}", moto_id="AAA11A", fecha=self.VENCE, estado="ocupada")
+        assert len(self._pendientes(api_usuario, "llamadas-soat")) == 1
+        intento = api_usuario.post(
+            f"/api/v1/llamadas-rtm/AAA11A.{self.VENCE}/intentos", {"estado": "realizada", "observacion": "Contestó"}
+        )
+        assert intento.status_code == 200, intento.json()
+        assert self._pendientes(api_usuario, "llamadas-rtm") == []
+        assert self._pendientes(api_usuario, "llamadas-soat") == []
+        soat_llamada = LlamadaSoat.objects.get(id=f"AAA11A.{self.VENCE}")
+        assert soat_llamada.estado == "realizada"
+        assert soat_llamada.num_llamadas == 2
+
+    def test_un_intento_sin_exito_no_toca_la_otra_lista(self, api_usuario: ClienteApi) -> None:
+        self._moto_con_ambos()
+        api_usuario.post(
+            "/api/v1/llamadas-rtm",
+            {"placa": "AAA11A", "fecha": str(self.VENCE), "estado": "ocupada", "observacion": ""},
+        )
+        assert not LlamadaSoat.objects.exists()
+        assert len(self._pendientes(api_usuario, "llamadas-soat")) == 1
+
+    def test_si_vencen_en_dias_distintos_no_toca_la_otra_lista(self, api_usuario: ClienteApi) -> None:
+        self._moto_con_ambos(vence_soat=self.VENCE + timedelta(days=2))
+        api_usuario.post(
+            "/api/v1/llamadas-rtm",
+            {"placa": "AAA11A", "fecha": str(self.VENCE), "estado": "realizada", "observacion": ""},
+        )
+        assert not LlamadaSoat.objects.exists()
+        assert len(self._pendientes(api_usuario, "llamadas-soat")) == 1
