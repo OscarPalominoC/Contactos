@@ -2,3 +2,7 @@
 declare module "node:fs" {
   export function readFileSync(ruta: string): Uint8Array;
 }
+
+declare module "node:os" {
+  export function networkInterfaces(): Record<string, { address: string; family: string | number; internal: boolean }[] | undefined>;
+}
