@@ -44,7 +44,7 @@ describe("formateadores", () => {
   });
 
   it("formatea y enmascara documentos", () => {
-    expect(formatearDocumento("1096223757")).toBe("1.096.223.757");
+    expect(formatearDocumento("1096223757")).toBe("1096223757");
     expect(formatearDocumento("ABC-12")).toBe("ABC-12");
     expect(formatearDocumento(null)).toBe("—");
     expect(enmascararDocumento("1096223757")).toBe("****3757");
@@ -52,10 +52,11 @@ describe("formateadores", () => {
     expect(enmascararDocumento("")).toBe("—");
   });
 
-  it("formatea teléfonos colombianos", () => {
-    expect(formatearTelefono("3001234567")).toBe("300 123 4567");
-    expect(formatearTelefono("6221663")).toBe("622 1663");
-    expect(formatearTelefono("+57 300 123")).toBe("+57 300 123");
+  it("muestra los teléfonos sin espacios", () => {
+    expect(formatearTelefono("3001234567")).toBe("3001234567");
+    expect(formatearTelefono("300 123 4567")).toBe("3001234567");
+    expect(formatearTelefono("6221663")).toBe("6221663");
+    expect(formatearTelefono("+57 300 123")).toBe("+57300123");
     expect(formatearTelefono("")).toBe("—");
   });
 

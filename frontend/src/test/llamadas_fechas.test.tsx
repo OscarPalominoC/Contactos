@@ -72,33 +72,41 @@ async function abrirHistorial() {
 }
 
 describe("Llamadas: historial con rango de fechas", () => {
-  it.each(["cumpleanos", "rtm", "soat"] as const)("en %s el historial filtra por rango y estado", async (pestana) => {
+  /** Cumpleaños filtra por la fecha de la llamada; RTM y SOAT, por el día del último intento (no por el vencimiento). */
+  const CLAVES = {
+    cumpleanos: ["filter[desde]", "filter[hasta]"],
+    rtm: ["filter[llamada_desde]", "filter[llamada_hasta]"],
+    soat: ["filter[llamada_desde]", "filter[llamada_hasta]"],
+  } as const;
+
+  it.each(["cumpleanos", "rtm", "soat"] as const)("en %s el historial muestra por defecto las llamadas de hoy y filtra por estado", async (pestana) => {
     renderizar(<PaginaLlamadas />, { ruta: `/llamadas?pestana=${pestana}` });
     const ruta = RECURSO[pestana];
+    const [desde, hasta] = CLAVES[pestana];
     await abrirHistorial();
     await waitFor(() => expect(api.get.mock.calls.some(([r]) => r === ruta)).toBe(true));
     expect(ultimosParametros(ruta)["filter[pendiente]"]).toBeUndefined();
     const hoy = hoyBogota();
-    expect(screen.getByRole("group", { name: "Rango de fechas" })).toBeInTheDocument();
-    await elegirHoy(/^Desde/);
-    await waitFor(() => expect(ultimosParametros(ruta)).toMatchObject({ "filter[desde]": hoy }));
-    await elegirHoy(/^Hasta/);
-    await waitFor(() => expect(ultimosParametros(ruta)).toMatchObject({ "filter[desde]": hoy, "filter[hasta]": hoy }));
+    expect(ultimosParametros(ruta)).toMatchObject({ [desde]: hoy, [hasta]: hoy });
+    expect(screen.getByRole("group", { name: "Fecha de la llamada" })).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Estado"), "ocupada");
     await waitFor(() => expect(ultimosParametros(ruta)["filter[estado]"]).toBe("ocupada"));
     await userEvent.click(screen.getByRole("button", { name: "Limpiar fechas" }));
-    await waitFor(() => expect(ultimosParametros(ruta)["filter[desde]"]).toBeUndefined());
-    expect(ultimosParametros(ruta)["filter[hasta]"]).toBeUndefined();
+    await waitFor(() => expect(ultimosParametros(ruta)[desde]).toBeUndefined());
+    expect(ultimosParametros(ruta)[hasta]).toBeUndefined();
+    await elegirHoy(/^Llamada desde/);
+    await waitFor(() => expect(ultimosParametros(ruta)).toMatchObject({ [desde]: hoy }));
   });
 
   it("el rango de una pestaña no se mezcla con otra", async () => {
     renderizar(<PaginaLlamadas />, { ruta: "/llamadas?pestana=rtm" });
     await abrirHistorial();
-    await elegirHoy(/^Desde/);
-    await waitFor(() => expect(ultimosParametros("/llamadas-rtm")["filter[desde]"]).toBe(hoyBogota()));
+    await waitFor(() => expect(ultimosParametros("/llamadas-rtm")["filter[llamada_desde]"]).toBe(hoyBogota()));
+    await userEvent.click(screen.getByRole("button", { name: "Limpiar fechas" }));
+    await waitFor(() => expect(ultimosParametros("/llamadas-rtm")["filter[llamada_desde]"]).toBeUndefined());
     await userEvent.click(screen.getByRole("tab", { name: "SOAT" }));
     await waitFor(() => expect(api.get.mock.calls.some(([r]) => r === "/llamadas-soat")).toBe(true));
-    expect(ultimosParametros("/llamadas-soat")["filter[desde]"]).toBeUndefined();
+    expect(ultimosParametros("/llamadas-soat")["filter[llamada_desde]"]).toBe(hoyBogota());
   });
 
   it("solo consulta la lista de la pestaña y vista activas", async () => {

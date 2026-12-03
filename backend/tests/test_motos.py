@@ -55,3 +55,10 @@ def test_contacto_con_varias_motos(api_usuario: ClienteApi, contacto: Contacto, 
     ficha = api_usuario.get(f"/api/v1/contactos/{contacto.nip}/ficha").json()
     assert sorted(m["placa"] for m in ficha["motos"]) == ["ABC12D", "XYZ98A"]
     assert {m["tipo_vehiculo"] for m in ficha["motos"]} == {"", "motocicleta"}
+
+
+def test_tipo_automovil(api_usuario: ClienteApi, contacto: Contacto, linea: Linea) -> None:
+    respuesta = api_usuario.post("/api/v1/motos", datos_moto(contacto, tipo_vehiculo="automovil"))
+    assert respuesta.status_code == 201, respuesta.json()
+    assert respuesta.json()["tipo_vehiculo"] == "automovil"
+    assert Moto.objects.get(placa="XYZ98A").get_tipo_vehiculo_display() == "Automóvil"

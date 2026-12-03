@@ -401,7 +401,7 @@ describe("Recibo de abono imprimible", () => {
       "Cel 320 802 2087",
       "Sede: CDA Motoestética",
       CONTACTO.nombre,
-      "1.000.000.001",
+      "1000000001",
       "ABC12D",
       "Motocicleta",
       "CIENTO CINCUENTA MIL PESOS M/CTE",
@@ -578,7 +578,7 @@ describe("Saldo de abonos por cliente imprimible", () => {
     responderGet({ [`/abonos/saldo-cliente/${CONTACTO.nip}`]: SALDO });
     rutas(`/abonos/saldo/${CONTACTO.nip}`);
     const hoja = await screen.findByRole("article", { name: "Saldo de abonos" });
-    for (const texto of ["CHECK LTDA.", CONTACTO.nombre, "1.000.000.001", "Generado por CAJERO", "No. 20", "SOAT de ABC12D (77-SURA): $30.000"]) {
+    for (const texto of ["CHECK LTDA.", CONTACTO.nombre, "1000000001", "Generado por CAJERO", "No. 20", "SOAT de ABC12D (77-SURA): $30.000"]) {
       expect(hoja).toHaveTextContent(texto);
     }
     expect(within(hoja).getByRole("row", { name: /XYZ98E \$150\.000/ })).toBeInTheDocument();
