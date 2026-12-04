@@ -166,19 +166,26 @@ class TestAprobada:
         respuesta = api_usuario.post("/api/v1/revisiones", aprobada(moto_completa.placa))
         assert respuesta.status_code == 409
 
-    def test_pasar_rechazada_a_aprobada(self, api_usuario: ClienteApi, moto_completa: Moto) -> None:
+    def test_pasar_rechazada_a_aprobada_editando_es_422(self, api_usuario: ClienteApi, moto_completa: Moto) -> None:
+        """Aprobar una rechazada es un reingreso (una vez, 15 días): editar no es un atajo."""
         rtm = crear_rechazada(moto_completa)
-        sin_certificado = api_usuario.patch(f"/api/v1/revisiones/{rtm.pk}", {"resultado": "APROBADA"})
-        assert sin_certificado.status_code == 422
         respuesta = api_usuario.patch(
             f"/api/v1/revisiones/{rtm.pk}",
-            {"resultado": "APROBADA", "certificado": "rtm-9", "fecha_certificado": "2026-11-22"},
+            {"resultado": "APROBADA", "certificado": "rtm-9", "fecha_certificado": "2026-12-28"},
+        )
+        assert respuesta.status_code == 422
+        assert "resultado" in respuesta.json()["errors"]
+        rtm.refresh_from_db()
+        assert (rtm.resultado, rtm.fecha_revision) == ("RECHAZADA", date(2026, 11, 20))
+
+    def test_editar_rechazada_conservando_el_resultado_sigue_siendo_posible(
+        self, api_usuario: ClienteApi, moto_completa: Moto
+    ) -> None:
+        rtm = crear_rechazada(moto_completa)
+        respuesta = api_usuario.patch(
+            f"/api/v1/revisiones/{rtm.pk}", {"resultado": "RECHAZADA", "fecha_revision": "2026-11-21"}
         )
         assert respuesta.status_code == 200, respuesta.json()
-        rtm.refresh_from_db()
-        assert (rtm.resultado, rtm.certificado) == ("APROBADA", "RTM-9")
-        assert rtm.fecha_revision == date(2026, 11, 22)
-        assert rtm.fecha_venc_certificado == date(2027, 11, 22)
 
 
 class TestFiltroYListado:
@@ -189,6 +196,13 @@ class TestFiltroYListado:
         respuesta = api_usuario.get("/api/v1/revisiones", {"filter[resultado]": "APROBADA"})
         assert [fila["id"] for fila in respuesta.json()["data"]] == [revision.pk]
         assert api_usuario.get("/api/v1/revisiones", {"filter[resultado]": "OTRA"}).status_code == 422
+
+    def test_rechazadas_van_despues_de_las_aprobadas(self, api_usuario: ClienteApi, revision: Revision) -> None:
+        crear_rechazada(revision.moto)
+        ids = [fila["id"] for fila in api_usuario.get("/api/v1/revisiones").json()["data"]]
+        assert ids[0] == revision.pk
+        ficha = api_usuario.get(f"/api/v1/contactos/{revision.moto.contacto_id}/ficha").json()
+        assert ficha["revisiones"][0]["id"] == revision.pk
 
     def test_ordena_por_fecha_revision(self, api_usuario: ClienteApi, revision: Revision) -> None:
         crear_rechazada(revision.moto, date(2020, 1, 1))

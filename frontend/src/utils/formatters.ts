@@ -73,7 +73,7 @@ export function formatearDocumento(valor: string | null | undefined): string {
 export function formatearDocumentoConPuntos(valor: string | null | undefined): string {
   if (!valor) return "—";
   const partes = /^(\d+)(-\d+)?$/.exec(valor);
-  return partes ? `${formatoNumero.format(Number(partes[1]))}${partes[2] ?? ""}` : valor;
+  return partes ? `${partes[1]?.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${partes[2] ?? ""}` : valor;
 }
 
 /** Pesos sin decimales: 150000 → «$150.000». */

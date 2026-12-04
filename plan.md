@@ -153,7 +153,7 @@
 - [x] **Paso 4:** suite frontend en verde; manual de usuario (detalles de la moto).
 - [x] **Paso 5:** commit `feat(motos): registrar llamada desde los detalles de la moto`.
 
-### Task 6: ✅ (falta el paso 2: caso real de la empresa) SARLAFT — reglas cubiertas y bug de «sigue pidiendo»
+### Task 6: ✅ (paso 2 pospuesto: la empresa aún no tiene un caso real) SARLAFT — reglas cubiertas y bug de «sigue pidiendo»
 
 **Archivos:**
 - Prueba: `backend/tests/test_revision_presentante.py`, `backend/tests/test_sarlaft_exportar.py`
@@ -315,11 +315,11 @@ Reglas:
 - [x] **Paso 5:** suites frontend y E2E en verde; manual de usuario (RTM rechazada y reingreso).
 - [x] **Paso 6:** commit `feat(revisiones): pantallas de RTM rechazada y reingreso`.
 
-### Task 13: Cierre y despliegue
+### Task 13: ✅ Cierre (falta solo el despliegue en el servidor)
 
-- [ ] Llevar cada commit de `main` a `local` con `git cherry-pick` y correr allí la suite backend, la frontend y `bash scripts/e2e.sh`.
-- [ ] Revisión de código de toda la rama (superpowers:requesting-code-review).
-- [ ] Push de `main` y `local` (con aprobación del usuario).
+- [x] Llevar cada commit de `main` a `local` con `git cherry-pick` y correr allí la suite backend, la frontend y `bash scripts/e2e.sh`.
+- [x] Revisión de código de toda la rama (superpowers:requesting-code-review).
+- [x] Push de `main` y `local` (con aprobación del usuario).
 - [ ] En el servidor: respaldo de la base → `git fetch && git checkout local && git reset --hard origin/local` → `docker compose up -d --build` → comprobar en un equipo de la oficina: R17 (llamadas con hoy por defecto), R1/R2 (recibo con puntos y espacios), calendario completo y un reingreso de prueba sobre una RTM de prueba anulada después.
 
 ## Fuera de alcance (decidido)

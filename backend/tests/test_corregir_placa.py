@@ -140,6 +140,13 @@ class TestCorregirPlacaRtm:
         assert respuesta.status_code == 422
         assert "placa" in respuesta.json()["errors"]
 
+    @pytest.mark.parametrize("basura", ["A.B", "X", "AB CD*"])
+    def test_placa_con_formato_invalido_es_422(self, api_usuario: ClienteApi, revision: Revision, basura: str) -> None:
+        respuesta = api_usuario.post(_rutas(revision), {"placa": basura})
+        assert respuesta.status_code == 422
+        assert "placa" in respuesta.json()["errors"]
+        assert Moto.objects.filter(placa="ABC12D").exists()
+
     def test_campo_desconocido_es_422(self, api_usuario: ClienteApi, revision: Revision) -> None:
         assert api_usuario.post(_rutas(revision), {"placa": "QWE45F", "otro": 1}).status_code == 422
 
