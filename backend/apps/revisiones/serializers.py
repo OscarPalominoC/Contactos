@@ -5,12 +5,12 @@ from datetime import date
 from typing import Any
 
 from django.db import transaction
-from django.db.models import ForeignObjectRel
 from django.utils import timezone
 from rest_framework import serializers
 
 from apps.comun.excepciones import Conflicto
 from apps.comun.fechas_util import fecha_segura
+from apps.comun.llaves import cambiar_llave
 from apps.comun.serializers import FechasSegurasMixin, SerializerEstricto
 from apps.contactos.models import Contacto
 from apps.contactos.sarlaft import campos_faltantes
@@ -183,23 +183,6 @@ class RevisionEscrituraSerializer(SerializerEstricto):
                 instancia = cambiar_llave(instancia, nuevo)
             revision: Revision = super().update(instancia, datos)
         return revision
-
-
-def cambiar_llave(instancia: Revision | Soat, nueva: str) -> Any:
-    """Corrige el número (la llave primaria) y lleva a la nueva llave los abonos y usos que apuntaban a la vieja.
-
-    Las llaves foráneas de PostgreSQL son diferidas: se verifican al confirmar la transacción.
-    """
-    modelo = type(instancia)
-    anterior = instancia.pk
-    modelo.objects.select_for_update().filter(pk=anterior).first()
-    for relacion in modelo._meta.get_fields():
-        # Relaciones inversas (abonos y usos de abonos que apuntan a esta RTM o SOAT).
-        if isinstance(relacion, ForeignObjectRel) and not relacion.many_to_many:
-            campo = relacion.field
-            campo.model._default_manager.filter(**{campo.attname: anterior}).update(**{campo.attname: nueva})
-    modelo.objects.filter(pk=anterior).update(**{modelo._meta.pk.attname: nueva})
-    return modelo.objects.get(pk=nueva)
 
 
 def guardar_presentante(serializer: ContactoEscrituraSerializer, request: Any) -> Contacto:

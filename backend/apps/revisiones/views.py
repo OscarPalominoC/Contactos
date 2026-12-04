@@ -11,8 +11,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.comun.serializers import EstrictoMixin
 from apps.comun.vistas import BaseViewSet, auditar
 from apps.cuentas.permisos import CambioClaveCompletado
+from apps.revisiones.corregir_placa import corregir_placa
 from apps.revisiones.filtros import FiltroRevisiones, FiltroSoats
 from apps.revisiones.models import Revision, Soat
 from apps.revisiones.serializers import (
@@ -25,10 +27,36 @@ from apps.revisiones.serializers import (
 DIAS_VENCIMIENTO_PROXIMO = 30
 
 
-class AnulableMixin:
-    """Anulación en lugar de borrado físico. Anular exige el permiso de editar, no el de crear."""
+class PlacaCorregidaSerializer(EstrictoMixin, serializers.Serializer):  # type: ignore[type-arg]
+    placa = serializers.CharField(max_length=10)
 
-    acciones_de_edicion = ("anular",)
+
+class AnulableMixin:
+    """Anulación en lugar de borrado físico. Anular y corregir la placa exigen el permiso de editar."""
+
+    acciones_de_edicion = ("anular", "cambiar_placa")
+
+    @extend_schema(
+        summary="Corregir la placa",
+        description=(
+            "Pasa el documento a la moto de la placa nueva. Si esa placa no existe, corrige la placa de la moto "
+            "cuando no tiene otros registros o crea la moto nueva (copiando sus datos) cuando sí los tiene. "
+            "`moto_anterior_sin_registros` avisa que la moto anterior quedó sin registros."
+        ),
+        request=PlacaCorregidaSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="cambiar-placa")
+    def cambiar_placa(self, request: Request, **kwargs: Any) -> Response:
+        guardada: Response | None = self._respuesta_guardada()  # type: ignore[attr-defined]
+        if guardada is not None:
+            return guardada
+        entrada = PlacaCorregidaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        instancia = self.get_object()  # type: ignore[attr-defined]
+        actualizada = corregir_placa(instancia, entrada.validated_data["placa"], request)
+        cuerpo: dict[str, Any] = dict(self.get_serializer(actualizada).data)  # type: ignore[attr-defined]
+        cuerpo["moto_anterior_sin_registros"] = actualizada.moto_anterior_sin_registros  # type: ignore[union-attr]
+        return Response(cuerpo)
 
     @extend_schema(summary="Anular", request=None)
     @action(detail=True, methods=["post"])
