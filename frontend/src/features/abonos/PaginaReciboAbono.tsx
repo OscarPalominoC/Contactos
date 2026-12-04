@@ -9,7 +9,7 @@ import { EncabezadoPagina } from "../../components/ui/Pagina";
 import type { ApiError } from "../../services/apiClient";
 import { reciboAbonoSchema } from "../../services/esquemas";
 import { obtener } from "../../services/recursos";
-import { formatearDocumento, formatearFecha, formatearPesos } from "../../utils/formatters";
+import { formatearDocumentoConPuntos, formatearFecha, formatearPesos } from "../../utils/formatters";
 import { useTitulo } from "../../utils/hooks";
 
 /** «ABC12D, XYZ98E»: valores sin repetir ni vacíos. */
@@ -81,7 +81,7 @@ export function PaginaReciboAbono() {
           <dt className="font-semibold">Nombre:</dt>
           <dd>{abono.nombre_cliente}</dd>
           <dt className="font-semibold">Cédula:</dt>
-          <dd>{formatearDocumento(abono.cedula)}</dd>
+          <dd>{formatearDocumentoConPuntos(abono.cedula)}</dd>
           <dt className="font-semibold">Placa:</dt>
           <dd>{unicos(lineas.map((l) => l.placa)) || abono.placa}</dd>
           <dt className="font-semibold">Tipo vehículo:</dt>

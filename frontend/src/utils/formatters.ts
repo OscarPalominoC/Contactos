@@ -69,6 +69,13 @@ export function formatearDocumento(valor: string | null | undefined): string {
   return valor ? valor : "—";
 }
 
+/** Documento con puntos de miles, solo para el recibo de abono: 1096223757 → «1.096.223.757», 900123456-7 → «900.123.456-7». */
+export function formatearDocumentoConPuntos(valor: string | null | undefined): string {
+  if (!valor) return "—";
+  const partes = /^(\d+)(-\d+)?$/.exec(valor);
+  return partes ? `${formatoNumero.format(Number(partes[1]))}${partes[2] ?? ""}` : valor;
+}
+
 /** Pesos sin decimales: 150000 → «$150.000». */
 export function formatearPesos(valor: number | null | undefined): string {
   return valor == null ? "—" : `$${formatoNumero.format(valor)}`;
