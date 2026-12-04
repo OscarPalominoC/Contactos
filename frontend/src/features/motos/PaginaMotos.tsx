@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ClipboardCheck, Loader2, Pencil, Plus, Search, ShieldCheck, Unlink } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Loader2, Pencil, PhoneCall, Plus, Search, ShieldCheck, Unlink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -21,6 +21,7 @@ import { MINIMO_BUSQUEDA, useRetardo, useTitulo } from "../../utils/hooks";
 import { useAccionesDocumentos } from "../revisiones/AccionesDocumentos";
 import { FormularioRevision } from "../revisiones/FormularioRevision";
 import { FormularioSoat } from "../soat/FormularioSoat";
+import { DialogoLlamadaMoto } from "./DialogoLlamadaMoto";
 import { DialogoDesasociar, SIN_PROPIETARIO } from "./DialogoDesasociar";
 import { FormularioMotoDialogo } from "./FormularioMoto";
 
@@ -109,6 +110,12 @@ export function PaginaMotos() {
   );
 }
 
+/** Fecha de vencimiento más lejana entre los documentos VIGENTES de la lista (la del documento más reciente), o null. */
+function vencimientoVigente<T extends { estado_actual: string }>(documentos: T[] | undefined, fecha: (d: T) => string | null): string | null {
+  const fechas = (documentos ?? []).filter((d) => d.estado_actual === "VIGENTE").map(fecha).filter((f): f is string => Boolean(f));
+  return fechas.sort().at(-1) ?? null;
+}
+
 export function PaginaDetalleMoto() {
   const { placa = "" } = useParams();
   const { puede } = useSesion();
@@ -116,6 +123,7 @@ export function PaginaDetalleMoto() {
   const [nuevaRtm, setNuevaRtm] = useState(false);
   const [nuevoSoat, setNuevoSoat] = useState(false);
   const [desasociando, setDesasociando] = useState(false);
+  const [llamando, setLlamando] = useState(false);
   useTitulo(`Moto ${placa}`);
   const moto = useQuery({ queryKey: ["motos", placa], queryFn: ({ signal }) => obtener(`/motos/${placa}`, motoSchema, signal) });
   const revisiones = useLista("revisiones", revisionSchema, { placa }, 10);
@@ -151,6 +159,11 @@ export function PaginaDetalleMoto() {
             {puede("revisiones.add_soat") && (
               <Boton variante="secundario" onClick={() => setNuevoSoat(true)} icono={<ShieldCheck aria-hidden="true" size={18} />}>
                 Agregar SOAT
+              </Boton>
+            )}
+            {(puede("llamadas.add_llamadartm") || puede("llamadas.add_llamadasoat")) && (
+              <Boton variante="secundario" onClick={() => setLlamando(true)} icono={<PhoneCall aria-hidden="true" size={18} />}>
+                Registrar llamada
               </Boton>
             )}
             {puede("vehiculos.change_moto") && datos.nip_contacto && (
@@ -244,6 +257,14 @@ export function PaginaDetalleMoto() {
       <FormularioMotoDialogo moto={editando ? datos : undefined} alCerrar={() => setEditando(false)} />
       <FormularioRevision revision={nuevaRtm ? null : undefined} placaFija={datos.placa} alCerrar={() => setNuevaRtm(false)} />
       <FormularioSoat soat={nuevoSoat ? null : undefined} placaFija={datos.placa} alCerrar={() => setNuevoSoat(false)} />
+      {llamando && (
+        <DialogoLlamadaMoto
+          placa={datos.placa}
+          vencRtm={vencimientoVigente(revisiones.data?.data, (r) => r.fecha_venc_certificado)}
+          vencSoat={vencimientoVigente(soats.data?.data, (s) => s.fecha_venc_soat)}
+          alCerrar={() => setLlamando(false)}
+        />
+      )}
       {dialogos}
       <DialogoDesasociar
         moto={desasociando ? { placa: datos.placa, propietario: datos.propietario?.nombre ?? datos.nip_contacto ?? "" } : null}
