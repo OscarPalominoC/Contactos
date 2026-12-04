@@ -85,7 +85,14 @@ class RevisionViewSet(AnulableMixin, BaseViewSet):
     serializer_escritura = RevisionEscrituraSerializer
     filterset_class = FiltroRevisiones
     lookup_value_regex = r"\d+"
-    campos_orden = ("id", "fecha_certificado", "fecha_venc_certificado", "certificado", "fecha_registro")
+    campos_orden = (
+        "id",
+        "fecha_certificado",
+        "fecha_venc_certificado",
+        "fecha_revision",
+        "certificado",
+        "fecha_registro",
+    )
     campos_anteriores = ("certificado",)
 
     def get_queryset(self) -> Any:
@@ -146,7 +153,7 @@ class TableroView(APIView):
             {
                 "dias_horizonte": DIAS_VENCIMIENTO_PROXIMO,
                 "rtm_por_vencer": Revision.objects.exclude(estado__in=manuales)
-                .filter(fecha_venc_certificado__range=(hoy, limite))
+                .filter(resultado="APROBADA", fecha_venc_certificado__range=(hoy, limite))
                 .count(),
                 "soat_por_vencer": Soat.objects.exclude(estado__in=manuales)
                 .filter(fecha_venc_soat__range=(hoy, limite))

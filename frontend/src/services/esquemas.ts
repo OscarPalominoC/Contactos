@@ -130,6 +130,11 @@ const propietario = { propietario_nip: z.string().nullable().optional(), propiet
 export const ESTADOS_DOCUMENTO = ["VIGENTE", "VENCIDO", "DUPLICADO", "ANULADO", "NO"] as const;
 export type EstadoDocumento = (typeof ESTADOS_DOCUMENTO)[number];
 
+export const RESULTADOS_RTM = ["APROBADA", "RECHAZADA"] as const;
+export type ResultadoRtm = (typeof RESULTADOS_RTM)[number];
+/** El estado de una RTM rechazada es «RECHAZADA»: no tiene vencimiento que calcular. */
+export const ESTADOS_ACTUAL_RTM = [...ESTADOS_DOCUMENTO, "RECHAZADA"] as const;
+
 export const revisionSchema = z.object({
   id: z.number(),
   certificado: z.string().nullable(),
@@ -138,6 +143,11 @@ export const revisionSchema = z.object({
   presentante_nip: z.string().nullable().optional(),
   presentante_nombre: z.string().nullable().optional(),
   persona_sarlaft_nip: z.string().nullable().optional(),
+  resultado: z.enum(RESULTADOS_RTM).default("APROBADA"),
+  fecha_revision: textoNulo.default(null),
+  fecha_reingreso: textoNulo.default(null),
+  reingreso_disponible: z.boolean().default(false),
+  reingreso_hasta: textoNulo.default(null),
   soat: texto,
   fecha_soat: textoNulo,
   fecha_venc_soat: textoNulo,
@@ -148,7 +158,7 @@ export const revisionSchema = z.object({
   nro_certificado_runt: texto,
   fecha_registro_runt: textoNulo,
   estado: z.enum(ESTADOS_DOCUMENTO),
-  estado_actual: z.enum(ESTADOS_DOCUMENTO),
+  estado_actual: z.enum(ESTADOS_ACTUAL_RTM),
   usuario: texto,
   fecha_registro: textoNulo,
   ...auditoria,

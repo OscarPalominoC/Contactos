@@ -5,8 +5,17 @@ from apps.revisiones.models import Revision, Soat
 
 @admin.register(Revision)
 class RevisionAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
-    list_display = ("certificado", "moto_id", "fecha_certificado", "fecha_venc_certificado", "estado", "usuario")
-    list_filter = ("estado",)
+    list_display = (
+        "certificado",
+        "moto_id",
+        "resultado",
+        "fecha_revision",
+        "fecha_certificado",
+        "fecha_venc_certificado",
+        "estado",
+        "usuario",
+    )
+    list_filter = ("estado", "resultado")
     search_fields = ("certificado", "moto__placa", "nro_certificado_runt")
     date_hierarchy = "fecha_certificado"
     raw_id_fields = ("moto",)

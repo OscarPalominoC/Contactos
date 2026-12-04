@@ -2,16 +2,17 @@ import { AlertTriangle, Ban, CheckCircle2, Copy, HelpCircle, Phone, PhoneMissed,
 
 import type { EstadoDocumento, EstadoLlamada } from "../../services/esquemas";
 
-const DOCUMENTO: Record<EstadoDocumento, { clase: string; texto: string; Icono: typeof CheckCircle2 }> = {
+const DOCUMENTO: Record<EstadoDocumento | "RECHAZADA", { clase: string; texto: string; Icono: typeof CheckCircle2 }> = {
   VIGENTE: { clase: "insignia-exito", texto: "Vigente", Icono: CheckCircle2 },
   VENCIDO: { clase: "insignia-alerta", texto: "Vencido", Icono: AlertTriangle },
   DUPLICADO: { clase: "insignia-aviso", texto: "Duplicado", Icono: Copy },
   ANULADO: { clase: "insignia-info", texto: "Anulado", Icono: Ban },
   NO: { clase: "insignia-info", texto: "No (legado)", Icono: HelpCircle },
+  RECHAZADA: { clase: "insignia-alerta", texto: "Rechazada", Icono: Ban },
 };
 
 /** Estado de RTM/SOAT: color + icono + texto (WCAG 1.4.1). */
-export function InsigniaDocumento({ estado }: { estado: EstadoDocumento }) {
+export function InsigniaDocumento({ estado }: { estado: EstadoDocumento | "RECHAZADA" }) {
   const { clase, texto, Icono } = DOCUMENTO[estado];
   return (
     <span className={`insignia ${clase}`}>

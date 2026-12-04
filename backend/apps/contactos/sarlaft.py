@@ -118,12 +118,15 @@ EPOCA_EXCEL = date(1899, 12, 30)  # día 0 de las fechas de Excel (sistema 1900)
 
 
 def contactos_del_periodo(desde: date, hasta: date) -> list[Any]:
-    """Personas a las que se les tomó el SARLAFT en las RTM del período: el presentante o, si no hubo, el dueño."""
+    """Personas a las que se les tomó el SARLAFT en las RTM revisadas en el período: el presentante o, si no hubo, el dueño.
+
+    Cuentan las RTM aprobadas y las rechazadas, el día de la primera visita (`fecha_revision`).
+    """
     from apps.contactos.models import Contacto
     from apps.revisiones.models import ESTADOS_MANUALES, Revision
 
     revisiones = (
-        Revision.objects.filter(fecha_certificado__range=(desde, hasta))
+        Revision.objects.filter(fecha_revision__range=(desde, hasta))
         .exclude(estado__in=ESTADOS_MANUALES)
         .values_list("presentante_id", "moto__contacto_id")
     )

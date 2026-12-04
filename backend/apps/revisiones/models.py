@@ -1,6 +1,7 @@
 """Revisiones técnico-mecánicas (RTM) y pólizas SOAT."""
 
-from datetime import date
+from datetime import date, datetime
+from typing import Any
 
 from django.db import models
 from django.utils import timezone
@@ -16,6 +17,16 @@ ESTADOS_DOCUMENTO = [
     ("NO", "No (valor legado)"),
 ]
 ESTADOS_MANUALES = {"DUPLICADO", "ANULADO", "NO"}
+RESULTADOS = [("APROBADA", "Aprobada"), ("RECHAZADA", "Rechazada")]
+
+
+def fecha_revision_por_defecto(fecha_certificado: date | None, fecha_registro: datetime | None) -> date | None:
+    """Día de la primera visita de una RTM aprobada: el del certificado o, si falta, el del registro."""
+    if fecha_certificado is not None:
+        return fecha_certificado
+    if fecha_registro is not None:
+        return timezone.localdate(fecha_registro)
+    return None
 
 
 def estado_calculado(estado_guardado: str, vencimiento: date | None) -> str:
@@ -39,6 +50,10 @@ class Revision(Auditable):
     fecha_venc_soat = models.DateField(null=True, blank=True)
     fecha_certificado = models.DateField(null=True, blank=True)
     fecha_venc_certificado = models.DateField(null=True, blank=True, db_index=True)
+    resultado = models.CharField(max_length=10, choices=RESULTADOS, default="APROBADA", db_index=True)
+    fecha_revision = models.DateField(
+        null=True, blank=True, db_index=True, help_text="Día de la primera visita de la moto a la revisión."
+    )
     moto = models.ForeignKey(
         "vehiculos.Moto", on_delete=models.PROTECT, db_constraint=False, db_column="placa", related_name="revisiones"
     )
@@ -65,14 +80,35 @@ class Revision(Auditable):
         verbose_name = "revisión RTM"
         verbose_name_plural = "revisiones RTM"
         constraints = [
-            models.CheckConstraint(condition=~models.Q(certificado=""), name="revision_certificado_no_vacio")
+            models.CheckConstraint(condition=~models.Q(certificado=""), name="revision_certificado_no_vacio"),
+            models.CheckConstraint(
+                condition=models.Q(resultado="APROBADA")
+                | models.Q(
+                    certificado__isnull=True,
+                    fecha_certificado__isnull=True,
+                    fecha_venc_certificado__isnull=True,
+                    fecha_revision__isnull=False,
+                ),
+                name="revision_rechazada_sin_certificado",
+            ),
         ]
 
     def __str__(self) -> str:
         return f"{self.certificado or 'sin certificado'} ({self.moto_id})"
 
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Una RTM aprobada sin fecha de revisión toma la de su certificado (o la de su registro)."""
+        if self.fecha_revision is None and self.resultado == "APROBADA":
+            self.fecha_revision = fecha_revision_por_defecto(self.fecha_certificado, self.fecha_registro)
+            actualizables = kwargs.get("update_fields")
+            if actualizables is not None and self.fecha_revision is not None:
+                kwargs["update_fields"] = {*actualizables, "fecha_revision"}
+        super().save(*args, **kwargs)
+
     @property
     def estado_actual(self) -> str:
+        if self.resultado == "RECHAZADA" and self.estado not in ESTADOS_MANUALES:
+            return "RECHAZADA"
         return estado_calculado(self.estado, self.fecha_venc_certificado)
 
     @property
