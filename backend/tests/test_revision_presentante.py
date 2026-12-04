@@ -31,6 +31,20 @@ class TestSinPresentante:
         assert "propietario" in errores
         assert "nombres" in errores["propietario"][0]
 
+    def test_propietario_actualizado_no_se_pide_otra_vez(self, api_usuario: ClienteApi, moto: Moto) -> None:
+        rechazo = api_usuario.post("/api/v1/revisiones", rtm(moto.placa))
+        assert rechazo.status_code == 422
+        assert "Actualice el SARLAFT" in rechazo.json()["errors"]["propietario"][0]
+
+        datos = datos_sarlaft()
+        datos.pop("nip")
+        edicion = api_usuario.patch(f"/api/v1/contactos/{moto.contacto_id}", datos)
+        assert edicion.status_code == 200, edicion.json()
+        assert edicion.json()["sarlaft_faltantes"] == []
+
+        respuesta = api_usuario.post("/api/v1/revisiones", rtm(moto.placa))
+        assert respuesta.status_code == 201, respuesta.json()
+
     def test_editar_revision_legado_no_exige_sarlaft(self, api_usuario: ClienteApi, revision: Revision) -> None:
         respuesta = api_usuario.patch(f"/api/v1/revisiones/{revision.certificado}", {"nro_solicitud_runt": "77"})
         assert respuesta.status_code == 200, respuesta.json()

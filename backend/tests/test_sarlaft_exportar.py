@@ -9,6 +9,7 @@ from typing import Any
 
 import openpyxl
 import pytest
+from django.utils import timezone
 
 from apps.comun.models import RegistroAuditoria
 from apps.contactos.models import Contacto
@@ -16,6 +17,7 @@ from apps.contactos.sarlaft import PLANTILLA, contactos_del_periodo, generar_pla
 from apps.revisiones.models import Revision
 from apps.vehiculos.models import Moto
 from tests.conftest import SARLAFT_MINIMO, ClienteApi, crear_usuario
+from tests.test_motos import datos_moto
 
 NOVIEMBRE = {"desde": "2026-11-01", "hasta": "2026-11-30"}
 
@@ -154,3 +156,39 @@ class TestApi:
         api.force_authenticate(crear_usuario("850001", rol))
         assert api.get("/api/v1/contactos/sarlaft/exportar", NOVIEMBRE).status_code == 403
         assert api.get("/api/v1/contactos/sarlaft/revision", NOVIEMBRE).status_code == 403
+
+
+class TestSoloLaRtmEntraEnLaExportacion:
+    """Registrar una moto o un SOAT no mete a nadie en el SARLAFT: solo cuenta la RTM."""
+
+    @staticmethod
+    def exportados(api: ClienteApi) -> list[str]:
+        hoy = timezone.localdate()
+        desde = date(hoy.year, hoy.month, 1)
+        nips = [c.nip for c in contactos_del_periodo(desde, hoy)]
+        periodo = {"desde": desde.isoformat(), "hasta": hoy.isoformat()}
+        assert api.get("/api/v1/contactos/sarlaft/revision", periodo).json()["total"] == len(nips)
+        return nips
+
+    def test_crear_moto_no_aparece_en_sarlaft(self, api_usuario: ClienteApi, contacto_completo: Contacto) -> None:
+        respuesta = api_usuario.post("/api/v1/motos", datos_moto(contacto_completo, fecha_venc_rtmg=None))
+        assert respuesta.status_code == 201, respuesta.json()
+        assert self.exportados(api_usuario) == []
+
+    def test_solo_soat_no_aparece_en_sarlaft(
+        self, api_usuario: ClienteApi, moto_completa: Moto, contacto_completo: Contacto
+    ) -> None:
+        datos = {
+            "numero": "999",
+            "aseguradora": "mundial",
+            "placa": moto_completa.placa,
+            "fecha_soat": timezone.localdate().isoformat(),
+        }
+        assert api_usuario.post("/api/v1/soats", datos).status_code == 201
+        assert self.exportados(api_usuario) == []
+
+    def test_con_rtm_si_aparece(
+        self, api_usuario: ClienteApi, moto_completa: Moto, contacto_completo: Contacto
+    ) -> None:
+        rtm("R1", moto_completa, timezone.localdate())
+        assert self.exportados(api_usuario) == [contacto_completo.nip]
