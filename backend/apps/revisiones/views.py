@@ -17,6 +17,7 @@ from apps.cuentas.permisos import CambioClaveCompletado
 from apps.revisiones.corregir_placa import corregir_placa
 from apps.revisiones.filtros import FiltroRevisiones, FiltroSoats
 from apps.revisiones.models import Revision, Soat
+from apps.revisiones.reingreso import ReingresoSerializer, registrar_reingreso
 from apps.revisiones.serializers import (
     RevisionEscrituraSerializer,
     RevisionSerializer,
@@ -34,7 +35,7 @@ class PlacaCorregidaSerializer(EstrictoMixin, serializers.Serializer):  # type: 
 class AnulableMixin:
     """Anulación en lugar de borrado físico. Anular y corregir la placa exigen el permiso de editar."""
 
-    acciones_de_edicion = ("anular", "cambiar_placa")
+    acciones_de_edicion: tuple[str, ...] = ("anular", "cambiar_placa")
 
     @extend_schema(
         summary="Corregir la placa",
@@ -94,6 +95,23 @@ class RevisionViewSet(AnulableMixin, BaseViewSet):
         "fecha_registro",
     )
     campos_anteriores = ("certificado",)
+    acciones_de_edicion = ("anular", "cambiar_placa", "reingreso")
+
+    @extend_schema(
+        summary="Registrar el reingreso de una RTM rechazada",
+        request=ReingresoSerializer,
+        responses=RevisionSerializer,
+    )
+    @action(detail=True, methods=["post"])
+    def reingreso(self, request: Request, **kwargs: Any) -> Response:
+        guardada: Response | None = self._respuesta_guardada()
+        if guardada is not None:
+            return guardada
+        entrada = ReingresoSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        rtm = registrar_reingreso(self.get_object(), entrada.validated_data, request)
+        cuerpo: Any = self.get_serializer(rtm).data
+        return Response(cuerpo)
 
     def get_queryset(self) -> Any:
         return (

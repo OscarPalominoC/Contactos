@@ -1,6 +1,6 @@
 """Revisiones técnico-mecánicas (RTM) y pólizas SOAT."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from django.db import models
@@ -18,6 +18,7 @@ ESTADOS_DOCUMENTO = [
 ]
 ESTADOS_MANUALES = {"DUPLICADO", "ANULADO", "NO"}
 RESULTADOS = [("APROBADA", "Aprobada"), ("RECHAZADA", "Rechazada")]
+DIAS_REINGRESO = 15  # plazo, desde la revisión, para completar una RTM rechazada
 
 
 def fecha_revision_por_defecto(fecha_certificado: date | None, fecha_registro: datetime | None) -> date | None:
@@ -53,6 +54,9 @@ class Revision(Auditable):
     resultado = models.CharField(max_length=10, choices=RESULTADOS, default="APROBADA", db_index=True)
     fecha_revision = models.DateField(
         null=True, blank=True, db_index=True, help_text="Día de la primera visita de la moto a la revisión."
+    )
+    fecha_reingreso = models.DateField(
+        null=True, blank=True, help_text="Día en que la moto volvió a completar la RTM rechazada."
     )
     moto = models.ForeignKey(
         "vehiculos.Moto", on_delete=models.PROTECT, db_constraint=False, db_column="placa", related_name="revisiones"
@@ -91,6 +95,11 @@ class Revision(Auditable):
                 ),
                 name="revision_rechazada_sin_certificado",
             ),
+            models.CheckConstraint(
+                condition=models.Q(fecha_reingreso__isnull=True)
+                | models.Q(fecha_revision__isnull=False, fecha_reingreso__gte=models.F("fecha_revision")),
+                name="revision_reingreso_despues_de_revision",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -110,6 +119,18 @@ class Revision(Auditable):
         if self.resultado == "RECHAZADA" and self.estado not in ESTADOS_MANUALES:
             return "RECHAZADA"
         return estado_calculado(self.estado, self.fecha_venc_certificado)
+
+    @property
+    def reingreso_hasta(self) -> date | None:
+        """Último día para el reingreso de una RTM rechazada que aún no lo tuvo."""
+        if self.resultado != "RECHAZADA" or self.fecha_reingreso is not None or self.fecha_revision is None:
+            return None
+        return self.fecha_revision + timedelta(days=DIAS_REINGRESO)
+
+    @property
+    def reingreso_disponible(self) -> bool:
+        hasta = self.reingreso_hasta
+        return hasta is not None and self.estado not in ESTADOS_MANUALES and timezone.localdate() <= hasta
 
     @property
     def persona_sarlaft_id(self) -> str | None:
