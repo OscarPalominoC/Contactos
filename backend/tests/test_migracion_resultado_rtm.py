@@ -14,6 +14,7 @@ FIJAS = [
 ]
 ANTES = [("revisiones", "0003_rtm_llave_id"), *FIJAS]
 DESPUES = [("revisiones", "0004_rtm_resultado"), *FIJAS]
+REINGRESO = [("revisiones", "0005_revision_fecha_reingreso"), *FIJAS]
 
 
 def _migrar(objetivo: list[tuple[str, str]]) -> Any:
@@ -71,4 +72,22 @@ def test_revertir_quita_las_columnas() -> None:
     Revision = apps.get_model("revisiones", "Revision")
     assert Revision.objects.count() == 3
     assert not hasattr(Revision.objects.first(), "fecha_revision")
+    _volver_a_las_hojas()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_reingreso_va_y_vuelve() -> None:
+    _sembrar_antes()
+    _migrar(DESPUES)
+    apps = _migrar(REINGRESO)
+    Revision = apps.get_model("revisiones", "Revision")
+    moto = apps.get_model("vehiculos", "Moto").objects.get(placa="ABC12D")
+    rechazada = Revision.objects.create(moto=moto, resultado="RECHAZADA", fecha_revision=date(2026, 11, 7))
+    Revision.objects.filter(pk=rechazada.pk).update(fecha_reingreso=date(2026, 11, 20))
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Revision.objects.filter(pk=rechazada.pk).update(fecha_reingreso=date(2026, 11, 6))
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Revision.objects.filter(certificado="C3").update(fecha_reingreso=date(2026, 11, 6))
+    apps = _migrar(DESPUES)
+    assert not hasattr(apps.get_model("revisiones", "Revision").objects.first(), "fecha_reingreso")
     _volver_a_las_hojas()

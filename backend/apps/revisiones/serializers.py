@@ -45,6 +45,8 @@ class RevisionSerializer(FechasSegurasMixin, serializers.ModelSerializer):  # ty
         source="presentante.nombre", read_only=True, default=None, allow_null=True
     )
     persona_sarlaft_nip = serializers.CharField(source="persona_sarlaft_id", read_only=True, allow_null=True)
+    reingreso_disponible = serializers.BooleanField(read_only=True)
+    reingreso_hasta = serializers.DateField(read_only=True, allow_null=True)
 
     class Meta:
         model = Revision
@@ -59,6 +61,9 @@ class RevisionSerializer(FechasSegurasMixin, serializers.ModelSerializer):  # ty
             "persona_sarlaft_nip",
             "resultado",
             "fecha_revision",
+            "fecha_reingreso",
+            "reingreso_disponible",
+            "reingreso_hasta",
             "soat",
             "fecha_soat",
             "fecha_venc_soat",
@@ -133,6 +138,7 @@ class RevisionEscrituraSerializer(SerializerEstricto):
         diferente = datos.pop("presentante_diferente", False)
         bruto = datos.pop("presentante", None)
         self._presentante: ContactoEscrituraSerializer | None = None
+        self._rechazar_cambio_tras_reingreso(datos)
         resultado = datos.get("resultado") or getattr(self.instance, "resultado", "APROBADA")
         if resultado == "APROBADA":
             self._rechazar_certificado_repetido(datos.get("certificado"))
@@ -154,6 +160,18 @@ class RevisionEscrituraSerializer(SerializerEstricto):
                 {"fecha_venc_certificado": ["El vencimiento debe ser posterior a la fecha del certificado."]}
             )
         return datos
+
+    def _rechazar_cambio_tras_reingreso(self, datos: dict[str, Any]) -> None:
+        """Una RTM ya reingresada conserva su resultado y sus fechas de revisión y de certificado."""
+        if self.instance is None or self.instance.fecha_reingreso is None:
+            return
+        cambiados = {
+            campo: ["Después del reingreso este dato no se cambia."]
+            for campo in ("resultado", "fecha_revision", "fecha_certificado")
+            if datos.get(campo) is not None and datos[campo] != getattr(self.instance, campo)
+        }
+        if cambiados:
+            raise serializers.ValidationError(cambiados)
 
     def _rechazar_certificado_repetido(self, certificado: str | None) -> None:
         """Un certificado ya usado por otra RTM es un conflicto (409), antes que cualquier otra validación."""
@@ -203,6 +221,8 @@ class RevisionEscrituraSerializer(SerializerEstricto):
             errores["fecha_certificado"] = ["Escriba la fecha del certificado."]
         if errores:
             raise serializers.ValidationError(errores)
+        if anterior is not None and anterior.fecha_reingreso is not None:
+            return  # tras el reingreso la fecha de la revisión es la de la primera visita
         revision = datos.get("fecha_revision")
         if revision is not None and revision != inicio:
             raise serializers.ValidationError(

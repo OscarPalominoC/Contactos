@@ -60,6 +60,7 @@ class RegistroAuditoria(models.Model):
         ("usar", "Usar"),
         ("exportar", "Exportar"),
         ("ver_recibo", "Ver recibo"),
+        ("reingreso", "Reingreso"),
     ]
 
     fecha = models.DateTimeField(auto_now_add=True, db_index=True)
