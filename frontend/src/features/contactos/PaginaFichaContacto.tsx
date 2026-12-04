@@ -24,6 +24,7 @@ import { useAccionesDocumentos } from "../revisiones/AccionesDocumentos";
 import { FormularioRevision } from "../revisiones/FormularioRevision";
 import { FormularioSoat } from "../soat/FormularioSoat";
 import { FormularioContactoDialogo } from "./FormularioContacto";
+import { ObservacionesFicha } from "./ObservacionesFicha";
 import { PreferenciasFicha } from "./PreferenciasFicha";
 import { nombresFaltantes } from "./sarlaft";
 
@@ -174,6 +175,7 @@ export function PaginaFichaContacto() {
               { termino: "Registrado por", valor: contacto.usuario || "—" },
             ]}
           />
+          <ObservacionesFicha contacto={contacto} />
           <PreferenciasFicha contacto={contacto} />
         </Tarjeta>
         <Tarjeta titulo={`Motos (${ficha.motos.length})`}>

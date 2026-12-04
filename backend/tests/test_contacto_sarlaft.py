@@ -116,6 +116,30 @@ class TestEditar:
         assert respuesta.status_code == 200, respuesta.json()
 
 
+class TestObservaciones:
+    def test_patch_solo_observaciones_no_exige_sarlaft(self, api_usuario: ClienteApi, contacto: Contacto) -> None:
+        respuesta = api_usuario.patch(f"/api/v1/contactos/{contacto.nip}", {"observaciones": "Prefiere WhatsApp"})
+        assert respuesta.status_code == 200, respuesta.json()
+        assert respuesta.json()["observaciones"] == "Prefiere WhatsApp"
+        contacto.refresh_from_db()
+        assert contacto.observaciones == "Prefiere WhatsApp"
+
+    def test_observaciones_con_preferencias_no_exige_sarlaft(self, api_usuario: ClienteApi, contacto: Contacto) -> None:
+        respuesta = api_usuario.patch(
+            f"/api/v1/contactos/{contacto.nip}", {"observaciones": "Nota", "contactar_soat": False}
+        )
+        assert respuesta.status_code == 200, respuesta.json()
+
+    def test_observaciones_mas_de_500_es_422(self, api_usuario: ClienteApi, contacto: Contacto) -> None:
+        respuesta = api_usuario.patch(f"/api/v1/contactos/{contacto.nip}", {"observaciones": "a" * 501})
+        assert respuesta.status_code == 422
+        assert "observaciones" in respuesta.json()["errors"]
+
+    def test_ficha_expone_observaciones(self, api_usuario: ClienteApi, contacto: Contacto) -> None:
+        detalle = api_usuario.get(f"/api/v1/contactos/{contacto.nip}").json()
+        assert detalle["observaciones"] == ""
+
+
 class TestFaltantes:
     def test_legado_lista_faltantes(self, contacto: Contacto) -> None:
         assert set(OBLIGATORIOS) <= set(campos_faltantes(contacto))

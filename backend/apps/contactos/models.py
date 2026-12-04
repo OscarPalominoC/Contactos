@@ -38,6 +38,7 @@ class Contacto(Auditable):
     contactar_cumpleanos = models.BooleanField("desea ser contactado para cumpleaños", default=True, db_index=True)
     contactar_soat = models.BooleanField("desea ser contactado para SOAT", default=True, db_index=True)
     contactar_rtm = models.BooleanField("desea ser contactado para RTM", default=True, db_index=True)
+    observaciones = models.CharField("observaciones", max_length=500, blank=True, default="")
 
     # Formato de la planilla SARLAFT de contrapartes (listas en apps.contactos.sarlaft_listas).
     tipo_documento = models.CharField("tipo de documento", max_length=60, blank=True, default="")

@@ -12,7 +12,7 @@ from apps.comun.serializers import SerializerEstricto
 from apps.contactos.models import Contacto
 from apps.contactos.sarlaft import CAMPOS_SARLAFT, campos_faltantes, errores_sarlaft
 
-PREFERENCIAS = {"contactar_cumpleanos", "contactar_soat", "contactar_rtm"}
+CAMPOS_SIN_SARLAFT = {"contactar_cumpleanos", "contactar_soat", "contactar_rtm", "observaciones"}
 
 PATRON_CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -42,6 +42,7 @@ class ContactoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
             "contactar_cumpleanos",
             "contactar_soat",
             "contactar_rtm",
+            "observaciones",
             "creado_en",
             "actualizado_en",
             "creado_por",
@@ -70,6 +71,7 @@ class ContactoEscrituraSerializer(SerializerEstricto):
             "contactar_cumpleanos",
             "contactar_soat",
             "contactar_rtm",
+            "observaciones",
         ]
         extra_kwargs: dict[str, dict[str, Any]] = {"nip": {"validators": []}}
 
@@ -130,8 +132,8 @@ class ContactoEscrituraSerializer(SerializerEstricto):
         return datos
 
     def _validar_sarlaft(self, datos: dict[str, Any]) -> None:
-        """Al crear y al editar el contacto debe quedar completo; cambiar solo las preferencias no lo exige."""
-        if self.instance is not None and set(datos) <= PREFERENCIAS:
+        """Al crear y al editar el contacto debe quedar completo; cambiar solo preferencias u observaciones no lo exige."""
+        if self.instance is not None and set(datos) <= CAMPOS_SIN_SARLAFT:
             return
         final = {campo: datos.get(campo, getattr(self.instance, campo, "")) for campo in CAMPOS_SARLAFT}
         errores = errores_sarlaft(final)

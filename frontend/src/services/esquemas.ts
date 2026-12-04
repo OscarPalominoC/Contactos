@@ -87,6 +87,7 @@ export const contactoSchema = z.object({
   contactar_cumpleanos: z.boolean(),
   contactar_soat: z.boolean(),
   contactar_rtm: z.boolean(),
+  observaciones: z.string().default(""),
   ...auditoria,
 });
 export type Contacto = z.infer<typeof contactoSchema>;
