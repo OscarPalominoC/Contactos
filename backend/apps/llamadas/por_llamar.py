@@ -91,6 +91,7 @@ def por_llamar(canal: Canal, desde: date, hasta: date) -> QuerySet[Any]:
             propietario_nip=F("moto__contacto_id"),
             propietario_nombre=F("moto__contacto__nombre"),
             celular=F("moto__contacto__celular"),
+            telefono=F("moto__contacto__telefono"),
             llamada_id=Subquery(llamadas.values("id")[:1]),
             llamada_estado=Subquery(llamadas.values("estado")[:1]),
             llamada_intentos=Subquery(llamadas.values("num_llamadas")[:1]),
@@ -110,6 +111,7 @@ class PorLlamarSerializer(serializers.Serializer):  # type: ignore[type-arg]
     propietario_nip = serializers.CharField()
     propietario_nombre = serializers.CharField()
     celular = serializers.CharField()
+    telefono = serializers.CharField()
     llamada_id = serializers.CharField(allow_null=True)
     rtm_y_soat_mismo_dia = serializers.BooleanField(
         help_text="La RTM y el SOAT de la placa vencen el mismo día: una sola llamada para los dos."
@@ -208,6 +210,7 @@ class CumpleanosPorLlamarSerializer(EstadoLlamadaMixin):
     nip = serializers.CharField()
     nombre = serializers.CharField()
     celular = serializers.CharField()
+    telefono = serializers.CharField()
     dia_nac = serializers.IntegerField()
     mes_nac = serializers.IntegerField()
     llamada_id = serializers.IntegerField(allow_null=True)

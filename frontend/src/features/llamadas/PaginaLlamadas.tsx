@@ -8,6 +8,7 @@ import { Boton } from "../../components/ui/Boton";
 import { CampoFecha } from "../../components/ui/CampoFecha";
 import { CampoAreaTexto, CampoSeleccion, CampoTexto } from "../../components/ui/Campos";
 import { EnlaceContacto, EnlacePlaca } from "../../components/ui/Enlaces";
+import { EnlaceWhatsApp } from "../../components/ui/EnlaceWhatsApp";
 import { InsigniaLlamada, NOMBRES_ESTADO_LLAMADA } from "../../components/ui/Insignias";
 import { EncabezadoPagina, Tarjeta } from "../../components/ui/Pagina";
 import { SelectorRangoFechas, type RangoFechas } from "../../components/ui/SelectorRangoFechas";
@@ -45,6 +46,15 @@ function consultasAInvalidar(recurso: string): string[] {
   const base = ["tablero", "ficha", "contactos", `${recurso}/por-llamar`];
   const otro = recurso === "llamadas-rtm" ? "llamadas-soat" : recurso === "llamadas-soat" ? "llamadas-rtm" : null;
   return otro ? [...base, otro, `${otro}/por-llamar`] : base;
+}
+
+function CeldaCelular({ celular }: { celular: string }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      {formatearTelefono(celular)}
+      <EnlaceWhatsApp celular={celular} />
+    </span>
+  );
 }
 
 /** Clientes fieles: con RTM o SOAT comprado en la empresa en los últimos N años. */
@@ -204,7 +214,8 @@ function ListaCumpleanos({
   const columnas: Columna<CumpleanosPorLlamar>[] = [
     { clave: "nombre", titulo: "Nombre", celda: (c) => <EnlaceContacto nip={c.nip} nombre={c.nombre} /> },
     { clave: "cumpleanos", titulo: "Cumpleaños", celda: (c) => cumpleanos(c.dia_nac, c.mes_nac) },
-    { clave: "celular", titulo: "Celular", celda: (c) => formatearTelefono(c.celular) },
+    { clave: "celular", titulo: "Celular", celda: (c) => <CeldaCelular celular={c.celular} /> },
+    { clave: "telefono", titulo: "Teléfono", celda: (c) => formatearTelefono(c.telefono) },
     {
       clave: "estado",
       titulo: "Estado",
@@ -306,7 +317,8 @@ function ListaPorVencimiento({
     },
     { clave: "placa", titulo: "Placa", celda: (f) => <EnlacePlaca placa={f.placa} /> },
     { clave: "propietario", titulo: "Propietario", celda: (f) => <EnlaceContacto nip={f.propietario_nip} nombre={f.propietario_nombre} /> },
-    { clave: "celular", titulo: "Celular", celda: (f) => formatearTelefono(f.celular) },
+    { clave: "celular", titulo: "Celular", celda: (f) => <CeldaCelular celular={f.celular} /> },
+    { clave: "telefono", titulo: "Teléfono", celda: (f) => formatearTelefono(f.telefono) },
     {
       clave: "estado",
       titulo: "Estado",

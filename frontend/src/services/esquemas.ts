@@ -353,6 +353,7 @@ export const porLlamarSchema = z.object({
   propietario_nip: texto,
   propietario_nombre: texto,
   celular: texto,
+  telefono: texto,
   llamada_id: z.string().nullable(),
   /** La RTM y el SOAT de la placa vencen el mismo día: una sola llamada; la realizada sale de las dos listas. */
   rtm_y_soat_mismo_dia: z.boolean(),
@@ -367,6 +368,7 @@ export const cumpleanosPorLlamarSchema = z.object({
   nip: texto,
   nombre: texto,
   celular: texto,
+  telefono: texto,
   dia_nac: z.number(),
   mes_nac: z.number(),
   llamada_id: z.number().nullable(),

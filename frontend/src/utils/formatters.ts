@@ -96,6 +96,16 @@ export function formatearTelefono(valor: string | null | undefined): string {
   return valor.replace(/\s+/g, "");
 }
 
+/**
+ * Enlace de WhatsApp (https://wa.me/57…) para un celular colombiano: 10 dígitos que empiezan por 3, con o sin
+ * indicativo 57. Los fijos y los números incompletos no tienen enlace (`null`).
+ */
+export function enlaceWhatsApp(celular: string | null | undefined): string | null {
+  let digitos = (celular ?? "").replace(/\D/g, "");
+  if (digitos.length === 12 && digitos.startsWith("57")) digitos = digitos.slice(2);
+  return /^3\d{9}$/.test(digitos) ? `https://wa.me/57${digitos}` : null;
+}
+
 /** Primer nombre con mayúscula inicial: «OSCAR EDUARDO PALOMINO» → «Oscar». */
 export function primerNombre(nombre: string | null | undefined): string {
   const palabra = (nombre ?? "").trim().split(/\s+/)[0] ?? "";
