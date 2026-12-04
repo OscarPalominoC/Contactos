@@ -348,6 +348,21 @@ describe("RTM de una moto cuyo propietario no tiene el SARLAFT completo", () => 
     await userEvent.click(within(dialogo).getByRole("button", { name: "Actualizar datos del propietario" }));
     expect(screen.getByRole("dialog", { name: "Editar contacto" })).toBeInTheDocument();
   });
+
+  it("con el propietario completo el formulario no muestra el aviso de SARLAFT incompleto", async () => {
+    responderGet({
+      [`/contactos/${CONTACTO.nip}/ficha`]: ficha(CONTACTO, [MOTO]),
+      [`/contactos/${CONTACTO.nip}`]: CONTACTO,
+      "/contactos/sarlaft/opciones": OPCIONES_SARLAFT,
+      "/motos/ABC12D": MOTO,
+    });
+    rutaFicha(CONTACTO.nip);
+    await userEvent.click(await screen.findByRole("button", { name: "Agregar RTM" }));
+    const dialogo = screen.getByRole("dialog", { name: "Registrar revisión RTM" });
+    expect(await within(dialogo).findByRole("group", { name: "Propietario" })).toHaveTextContent(CONTACTO.nombre);
+    expect(within(dialogo).queryByText(/El propietario tiene el SARLAFT incompleto/)).not.toBeInTheDocument();
+    expect(within(dialogo).queryByRole("button", { name: "Actualizar datos del propietario" })).not.toBeInTheDocument();
+  });
 });
 
 describe("Detalle de la moto: agregar RTM y SOAT", () => {
