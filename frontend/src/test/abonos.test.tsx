@@ -401,7 +401,7 @@ describe("Recibo de abono imprimible", () => {
       "Cel 320 802 2087",
       "Sede: CDA Motoestética",
       CONTACTO.nombre,
-      "1000000001",
+      "1.000.000.001",
       "ABC12D",
       "Motocicleta",
       "CIENTO CINCUENTA MIL PESOS M/CTE",
