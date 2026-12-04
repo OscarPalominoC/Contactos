@@ -205,8 +205,9 @@ export function PaginaDetalleMoto() {
             titulo="Revisiones"
             columnas={[
               { clave: "c", titulo: "Certificado", celda: (r) => r.certificado ?? "—" },
-              { clave: "f", titulo: "Fecha", celda: (r) => formatearFecha(r.fecha_certificado) },
+              { clave: "f", titulo: "Fecha", celda: (r) => formatearFecha(r.fecha_certificado ?? r.fecha_revision) },
               { clave: "v", titulo: "Vence", celda: (r) => formatearFecha(r.fecha_venc_certificado) },
+              { clave: "r", titulo: "Resultado", celda: (r) => (r.resultado === "RECHAZADA" ? "Rechazada" : "Aprobada") },
               { clave: "e", titulo: "Estado", celda: (r) => <InsigniaDocumento estado={r.estado_actual} /> },
               { clave: "a", titulo: "Acciones", celda: accionesRtm },
             ]}
