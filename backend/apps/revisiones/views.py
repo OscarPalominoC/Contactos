@@ -3,6 +3,7 @@
 from datetime import timedelta
 from typing import Any
 
+from django.db.models import F
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
@@ -118,7 +119,7 @@ class RevisionViewSet(AnulableMixin, BaseViewSet):
             super()
             .get_queryset()
             .prefetch_related("moto__contacto")
-            .order_by("-fecha_certificado", "certificado", "id")
+            .order_by(F("fecha_certificado").desc(nulls_last=True), "-fecha_revision", "certificado", "id")
         )
 
 

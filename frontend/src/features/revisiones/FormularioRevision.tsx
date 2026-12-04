@@ -164,8 +164,8 @@ export function FormularioRevision({
   };
 
   const rechazada = valores.aprobada === "no";
-  // Después del reingreso el resultado ya no se cambia.
-  const resultadoFijo = Boolean(revision?.fecha_reingreso);
+  // Después del reingreso el resultado ya no se cambia, y una rechazada solo se aprueba con «Reingreso».
+  const resultadoFijo = Boolean(revision?.fecha_reingreso) || revision?.resultado === "RECHAZADA";
 
   const enviar = () => {
     const datos = validar(formularioRevisionSchema);

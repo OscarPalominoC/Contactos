@@ -1,6 +1,8 @@
 """Corregir la placa de una RTM o un SOAT digitada mal. No se borra nada: la moto vieja queda donde esté."""
 
-from django.db import transaction
+import re
+
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -13,7 +15,7 @@ from apps.revisiones.models import Revision, Soat
 from apps.vehiculos.models import Moto
 from apps.vehiculos.serializers import normalizar_placa
 
-LARGO_PLACA = 6
+PATRON_PLACA = re.compile(r"[A-Z0-9]{5,6}")
 
 
 def _campo(documento: Revision | Soat) -> str:
@@ -63,7 +65,7 @@ def _mover_abonos(documento: Revision | Soat, vieja: str | None, nueva: str) -> 
     UsoAbonos.objects.filter(**propios).update(moto_id=nueva, placa=nueva)
 
 
-def corregir_placa(documento: Revision | Soat, placa_nueva: str, request: Request) -> Revision | Soat:
+def _corregir_placa(documento: Revision | Soat, placa_nueva: str, request: Request) -> Revision | Soat:
     """Pasa la RTM o el SOAT a la placa correcta. El atributo `moto_anterior_sin_registros` indica el aviso."""
     nueva = normalizar_placa(placa_nueva)
     vieja = documento.moto_id
@@ -71,8 +73,10 @@ def corregir_placa(documento: Revision | Soat, placa_nueva: str, request: Reques
         raise serializers.ValidationError({"placa": ["Escriba la placa."]})
     if nueva == vieja:
         raise serializers.ValidationError({"placa": ["La placa nueva es igual a la actual."]})
-    if len(nueva) > LARGO_PLACA:
-        raise serializers.ValidationError({"placa": ["La placa no puede tener más de 6 caracteres."]})
+    if not PATRON_PLACA.fullmatch(nueva) and not Moto.objects.filter(pk=nueva).exists():
+        raise serializers.ValidationError(
+            {"placa": ["La placa debe tener 5 o 6 letras y números, por ejemplo ABC12D."]}
+        )
     ahora = timezone.now()
     quien = getattr(request.user, "nombre", "") or getattr(request.user, "nip", "")
     with transaction.atomic():
@@ -108,3 +112,11 @@ def corregir_placa(documento: Revision | Soat, placa_nueva: str, request: Reques
         antigua = Moto.objects.filter(pk=vieja).first()
         actualizado.moto_anterior_sin_registros = antigua is not None and _sin_registros(antigua)  # type: ignore[union-attr]
     return actualizado
+
+
+def corregir_placa(documento: Revision | Soat, placa_nueva: str, request: Request) -> Revision | Soat:
+    """Igual que `_corregir_placa`; si otra petición creó la placa a la vez, responde 422 y no un error 500."""
+    try:
+        return _corregir_placa(documento, placa_nueva, request)
+    except IntegrityError as error:
+        raise serializers.ValidationError({"placa": ["Ya existe una moto con esa placa: intente de nuevo."]}) from error

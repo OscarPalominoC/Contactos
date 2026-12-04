@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Any
 
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -164,7 +164,7 @@ class ContactoViewSet(BaseViewSet):
                     con_moto(
                         Revision.objects.filter(Q(moto_id__in=placas) | Q(presentante_id=contacto.nip))
                         .select_related("moto__contacto")
-                        .order_by("-fecha_certificado")[:LIMITE_FICHA]
+                        .order_by(F("fecha_certificado").desc(nulls_last=True), "-fecha_revision")[:LIMITE_FICHA]
                     ),
                     many=True,
                 ).data,

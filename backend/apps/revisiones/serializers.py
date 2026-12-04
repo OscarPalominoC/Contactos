@@ -139,6 +139,14 @@ class RevisionEscrituraSerializer(SerializerEstricto):
         bruto = datos.pop("presentante", None)
         self._presentante: ContactoEscrituraSerializer | None = None
         self._rechazar_cambio_tras_reingreso(datos)
+        if (
+            self.instance is not None
+            and self.instance.resultado == "RECHAZADA"
+            and datos.get("resultado") == "APROBADA"
+        ):
+            raise serializers.ValidationError(
+                {"resultado": ["Para aprobar una revisión rechazada use «Reingreso» (una vez, dentro de 15 días)."]}
+            )
         resultado = datos.get("resultado") or getattr(self.instance, "resultado", "APROBADA")
         if resultado == "APROBADA":
             self._rechazar_certificado_repetido(datos.get("certificado"))
@@ -210,10 +218,9 @@ class RevisionEscrituraSerializer(SerializerEstricto):
     def _validar_aprobada(self, datos: dict[str, Any]) -> None:
         """La aprobada exige certificado y su fecha; su `fecha_revision` es la del certificado."""
         anterior = self.instance
-        era_rechazada = anterior is not None and anterior.resultado == "RECHAZADA"
         certificado = datos["certificado"] if "certificado" in datos else getattr(anterior, "certificado", None)
         inicio = datos.get("fecha_certificado") or fecha_segura(getattr(anterior, "fecha_certificado", None))
-        exige = anterior is None or "certificado" in datos or era_rechazada
+        exige = anterior is None or "certificado" in datos
         errores: dict[str, list[str]] = {}
         if exige and not certificado:
             errores["certificado"] = ["El número de certificado es obligatorio."]
@@ -231,7 +238,7 @@ class RevisionEscrituraSerializer(SerializerEstricto):
         cambia_fecha = "fecha_certificado" in datos and datos["fecha_certificado"] != getattr(
             anterior, "fecha_certificado", None
         )
-        if inicio is not None and (anterior is None or era_rechazada or cambia_fecha):
+        if inicio is not None and (anterior is None or cambia_fecha):
             datos["fecha_revision"] = inicio
 
     def _validar_sarlaft(self, placa: str, diferente: bool, bruto: dict[str, Any] | None) -> None:

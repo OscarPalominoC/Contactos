@@ -48,6 +48,7 @@ describe("formateadores", () => {
   it("formatea el documento con puntos solo para el recibo", () => {
     expect(formatearDocumentoConPuntos("1096223757")).toBe("1.096.223.757");
     expect(formatearDocumentoConPuntos("900123456-7")).toBe("900.123.456-7");
+    expect(formatearDocumentoConPuntos("0012345678")).toBe("0.012.345.678");
     expect(formatearDocumentoConPuntos("PA12345")).toBe("PA12345");
     expect(formatearDocumentoConPuntos(null)).toBe("—");
   });

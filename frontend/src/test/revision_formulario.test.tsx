@@ -79,6 +79,8 @@ describe("Formulario de RTM: ¿fue aprobada?", () => {
     renderizar(<FormularioRevision revision={RECHAZADA} alCerrar={() => undefined} />);
     const dialogo = screen.getByRole("dialog");
     expect(within(dialogo).getByRole("radio", { name: "No" })).toBeChecked();
+    // Aprobarla es un reingreso: editar no es el atajo.
+    expect(within(dialogo).getByRole("radio", { name: "Sí" })).toBeDisabled();
     expect(within(dialogo).queryByLabelText(/Número de certificado/)).not.toBeInTheDocument();
     await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
