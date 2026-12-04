@@ -7,6 +7,7 @@ import { useSesion } from "../../app/sesion";
 import { AvisoError } from "../../components/ui/Aviso";
 import { Boton } from "../../components/ui/Boton";
 import { Dialogo } from "../../components/ui/Dialogo";
+import { EnlaceWhatsApp } from "../../components/ui/EnlaceWhatsApp";
 import { EstadoVacio } from "../../components/ui/EstadoVacio";
 import { InsigniaContacto, InsigniaDocumento, InsigniaLlamada } from "../../components/ui/Insignias";
 import { Detalles, EncabezadoPagina, Tarjeta } from "../../components/ui/Pagina";
@@ -148,8 +149,24 @@ export function PaginaFichaContacto() {
           <Detalles
             items={[
               { termino: "Estado", valor: <InsigniaContacto estado={contacto.estado} /> },
-              { termino: "Celular", valor: formatearTelefono(contacto.celular) },
-              { termino: "Teléfono", valor: formatearTelefono(contacto.telefono) },
+              {
+                termino: "Celular",
+                valor: (
+                  <span className="inline-flex items-center gap-2">
+                    {formatearTelefono(contacto.celular)}
+                    <EnlaceWhatsApp celular={contacto.celular} />
+                  </span>
+                ),
+              },
+              {
+                termino: "Teléfono",
+                valor: (
+                  <span className="inline-flex items-center gap-2">
+                    {formatearTelefono(contacto.telefono)}
+                    <EnlaceWhatsApp celular={contacto.telefono} />
+                  </span>
+                ),
+              },
               { termino: "Correo", valor: contacto.correo || "—" },
               { termino: "Dirección", valor: contacto.direccion || "—" },
               { termino: "Cumpleaños", valor: cumpleanos(contacto.dia_nac, contacto.mes_nac) },

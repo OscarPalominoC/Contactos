@@ -21,7 +21,7 @@ def _hoy_fijo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def duenio(nip: str, **extra: Any) -> Contacto:
-    return Contacto.objects.create(nip=nip, nombre=f"DUEÑO {nip}", celular="3001234567", **extra)
+    return Contacto.objects.create(nip=nip, nombre=f"DUEÑO {nip}", celular="3001234567", telefono="6076543210", **extra)
 
 
 def moto(placa: str, contacto: Contacto) -> Moto:
@@ -152,6 +152,24 @@ class TestSoatPorLlamar:
             motivo_llamada="soat",
         )
         assert por_llamar(api_usuario, "llamadas-soat") == []
+
+
+@pytest.mark.django_db
+class TestPorLlamarIncluyeTelefono:
+    def test_por_llamar_incluye_telefono_rtm(self, api_usuario: ClienteApi) -> None:
+        moto("AAA11A", duenio("1"))
+        rtm("AAA11A", HOY + timedelta(days=5))
+        assert por_llamar(api_usuario, "llamadas-rtm")[0]["telefono"] == "6076543210"
+
+    def test_por_llamar_incluye_telefono_soat(self, api_usuario: ClienteApi) -> None:
+        moto("AAA11A", duenio("1"))
+        soat("AAA11A", HOY + timedelta(days=4))
+        assert por_llamar(api_usuario, "llamadas-soat")[0]["telefono"] == "6076543210"
+
+    def test_por_llamar_incluye_telefono_cumpleanos(self, api_usuario: ClienteApi) -> None:
+        cumpleanero("1", HOY)
+        filas = por_llamar(api_usuario, "llamadas-cumpleanos", desde=str(HOY), hasta=str(HOY))
+        assert filas[0]["telefono"] == "6076543210"
 
 
 ESTADOS_SIN_EXITO = ["no_realizada", "realizada_sin_exito", "ocupada", "sin_estado"]

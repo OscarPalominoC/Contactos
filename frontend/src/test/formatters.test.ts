@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cumpleanos,
+  enlaceWhatsApp,
   enmascararDocumento,
   formatearCop,
   formatearDocumento,
@@ -66,6 +67,19 @@ describe("formateadores", () => {
     expect(formatearTelefono("6221663")).toBe("6221663");
     expect(formatearTelefono("+57 300 123")).toBe("+57300123");
     expect(formatearTelefono("")).toBe("—");
+  });
+
+  it("arma el enlace de WhatsApp solo para celulares colombianos", () => {
+    const enlace = "https://wa.me/573001234567";
+    expect(enlaceWhatsApp("300 123 4567")).toBe(enlace);
+    expect(enlaceWhatsApp("300.123.4567")).toBe(enlace);
+    expect(enlaceWhatsApp("+57 300 123 4567")).toBe(enlace);
+    expect(enlaceWhatsApp("573001234567")).toBe(enlace);
+    expect(enlaceWhatsApp("6076543210")).toBeNull();
+    expect(enlaceWhatsApp("1234567")).toBeNull();
+    expect(enlaceWhatsApp("")).toBeNull();
+    expect(enlaceWhatsApp(null)).toBeNull();
+    expect(enlaceWhatsApp(undefined)).toBeNull();
   });
 
   it("normaliza placas", () => {

@@ -92,6 +92,7 @@ const POR_LLAMAR = {
   propietario_nip: CONTACTO.nip,
   propietario_nombre: "CLIENTE DE PRUEBA",
   celular: "3000000000",
+  telefono: "6076543210",
   llamada_id: "ABC12D.2026-11-08",
   rtm_y_soat_mismo_dia: false,
   estado: "no_realizada",
@@ -549,7 +550,7 @@ describe("Llamadas", () => {
       "/llamadas-rtm": paginado([LLAMADA_PLACA]),
       "/llamadas-soat": paginado([{ ...LLAMADA_PLACA, motivo_llamada: "soat" }]),
       "/llamadas-cumpleanos/por-llamar": paginado([
-        { nip: CONTACTO.nip, nombre: "CLIENTE DE PRUEBA", celular: "3000000000", dia_nac: 15, mes_nac: 5, llamada_id: null, estado: "sin_llamar", num_llamadas: 0, observacion: "" },
+        { nip: CONTACTO.nip, nombre: "CLIENTE DE PRUEBA", celular: "3000000000", telefono: "", dia_nac: 15, mes_nac: 5, llamada_id: null, estado: "sin_llamar", num_llamadas: 0, observacion: "" },
       ]),
       "/llamadas-cumpleanos": paginado([LLAMADA_CUMPLE]),
       "/contactos": paginado([CONTACTO]),
