@@ -12,6 +12,7 @@ zona_horaria: America/Bogota
 - **Acceso:** solo usuarios con rol `administrador` (`is_staff`). El ingreso usa la misma clave que la aplicación. Con `ENVIRONMENT=local` (servidor de la empresa) no hay bloqueo por intentos fallidos ni límite de peticiones; en el VPS, 5 fallos bloquean documento + IP una hora y el ingreso admite 10 peticiones por minuto.
 - **Funciones:**
   - Ver y editar contactos, motos, RTM, SOAT, llamadas y catálogos, con búsqueda, filtros y navegación por fecha.
+  - **Corregir una cédula mal digitada:** en **Contactos**, abra el contacto y pulse **Corregir documento** (arriba a la derecha). Escriba la cédula nueva (solo números, letras y guiones, de 3 a 30; los espacios se quitan). Las motos, RTM, abonos, usos de abonos y llamadas del cliente pasan a la cédula nueva y el cambio queda en los registros de auditoría. Si ya existe otro cliente con esa cédula, el cambio se rechaza y se muestra el nombre de ese cliente; en ese caso no se cambia nada. La cédula no se edita en el formulario normal del contacto. El recibo de abono ya impreso conserva la cédula con la que se emitió.
   - Los archivos estáticos del Admin (estilos e íconos) los sirve el propio backend con WhiteNoise, sin otro servidor.
   - En **Usuarios**, la acción **Reiniciar clave temporal** muestra la clave nueva una sola vez y obliga a cambiarla. Reiniciar también levanta el bloqueo de axes.
   - **Común → Registros de auditoría:** quién creó, editó o anuló qué, y cuándo (solo lectura).
