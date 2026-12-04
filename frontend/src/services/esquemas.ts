@@ -169,6 +169,10 @@ export const soatSchema = z.object({
 });
 export type Soat = z.infer<typeof soatSchema>;
 
+/** Respuesta de corregir la placa: el documento y si la moto anterior quedó sin registros. */
+export const revisionPlacaCorregidaSchema = revisionSchema.extend({ moto_anterior_sin_registros: z.boolean() });
+export const soatPlacaCorregidaSchema = soatSchema.extend({ moto_anterior_sin_registros: z.boolean() });
+
 export const ESTADOS_LLAMADA = ["realizada", "no_realizada", "realizada_sin_exito", "ocupada", "sin_estado"] as const;
 export type EstadoLlamada = (typeof ESTADOS_LLAMADA)[number];
 

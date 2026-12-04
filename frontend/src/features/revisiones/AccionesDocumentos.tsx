@@ -1,4 +1,4 @@
-import { Ban, Pencil } from "lucide-react";
+import { Ban, Pencil, Replace } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { useSesion } from "../../app/sesion";
@@ -7,13 +7,32 @@ import { Confirmacion } from "../../components/ui/Dialogo";
 import { revisionSchema, soatSchema, type Revision, type Soat } from "../../services/esquemas";
 import { useAccion } from "../../utils/consultas";
 import { FormularioSoat } from "../soat/FormularioSoat";
+import { DialogoCorregirPlaca, type DocumentoPlaca } from "./DialogoCorregirPlaca";
 import { FormularioRevision } from "./FormularioRevision";
 
-function Botones({ nombre, alEditar, alAnular }: { nombre: string; alEditar: () => void; alAnular: () => void }) {
+function Botones({
+  nombre,
+  alEditar,
+  alCorregirPlaca,
+  alAnular,
+}: {
+  nombre: string;
+  alEditar: () => void;
+  alCorregirPlaca: () => void;
+  alAnular: () => void;
+}) {
   return (
     <div className="flex flex-wrap gap-1">
       <Boton variante="texto" onClick={alEditar} aria-label={`Editar ${nombre}`} icono={<Pencil aria-hidden="true" size={18} />}>
         Editar
+      </Boton>
+      <Boton
+        variante="texto"
+        onClick={alCorregirPlaca}
+        aria-label={`Corregir placa de ${nombre}`}
+        icono={<Replace aria-hidden="true" size={18} />}
+      >
+        Corregir placa
       </Boton>
       <Boton variante="texto" onClick={alAnular} aria-label={`Anular ${nombre}`} icono={<Ban aria-hidden="true" size={18} />}>
         Anular
@@ -23,7 +42,7 @@ function Botones({ nombre, alEditar, alAnular }: { nombre: string; alEditar: () 
 }
 
 /**
- * Editar y anular RTM y SOAT desde otras vistas (ficha del contacto, detalle de la moto).
+ * Editar, corregir la placa y anular RTM y SOAT desde otras vistas (ficha del contacto, detalle de la moto).
  * Devuelve los botones de cada fila y los diálogos, que se ponen una vez en la página.
  */
 export function useAccionesDocumentos(): {
@@ -34,6 +53,7 @@ export function useAccionesDocumentos(): {
   const { puede } = useSesion();
   const [editandoRtm, setEditandoRtm] = useState<Revision | undefined>();
   const [editandoSoat, setEditandoSoat] = useState<Soat | undefined>();
+  const [corrigiendoPlaca, setCorrigiendoPlaca] = useState<DocumentoPlaca | null>(null);
   const [anulandoRtm, setAnulandoRtm] = useState<Revision | null>(null);
   const [anulandoSoat, setAnulandoSoat] = useState<Soat | null>(null);
   const invalidar = ["tablero", "ficha"];
@@ -42,13 +62,23 @@ export function useAccionesDocumentos(): {
 
   const accionesRtm = (r: Revision) =>
     puede("revisiones.change_revision") && r.estado !== "ANULADO" ? (
-      <Botones nombre={`revisión ${r.certificado}`} alEditar={() => setEditandoRtm(r)} alAnular={() => setAnulandoRtm(r)} />
+      <Botones
+        nombre={`revisión ${r.certificado}`}
+        alEditar={() => setEditandoRtm(r)}
+        alCorregirPlaca={() => setCorrigiendoPlaca({ recurso: "revisiones", id: r.certificado, placa: r.placa })}
+        alAnular={() => setAnulandoRtm(r)}
+      />
     ) : (
       "—"
     );
   const accionesSoat = (s: Soat) =>
     puede("revisiones.change_soat") && s.estado !== "ANULADO" ? (
-      <Botones nombre={`SOAT ${s.soat}`} alEditar={() => setEditandoSoat(s)} alAnular={() => setAnulandoSoat(s)} />
+      <Botones
+        nombre={`SOAT ${s.soat}`}
+        alEditar={() => setEditandoSoat(s)}
+        alCorregirPlaca={() => setCorrigiendoPlaca({ recurso: "soats", id: s.soat, placa: s.placa ?? "" })}
+        alAnular={() => setAnulandoSoat(s)}
+      />
     ) : (
       "—"
     );
@@ -57,6 +87,7 @@ export function useAccionesDocumentos(): {
     <>
       <FormularioRevision revision={editandoRtm} alCerrar={() => setEditandoRtm(undefined)} />
       <FormularioSoat soat={editandoSoat} alCerrar={() => setEditandoSoat(undefined)} />
+      <DialogoCorregirPlaca documento={corrigiendoPlaca} alCerrar={() => setCorrigiendoPlaca(null)} />
       <Confirmacion
         abierto={anulandoRtm !== null}
         titulo="Anular revisión"
