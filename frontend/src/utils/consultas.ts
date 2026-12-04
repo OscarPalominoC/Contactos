@@ -48,14 +48,14 @@ export function useLista<T extends z.ZodTypeAny>(
 export function useGuardar<T extends z.ZodTypeAny>(
   recurso: string,
   esquema: T,
-  opciones: { id?: string; invalidar?: string[]; alExito?: (dato: z.infer<T>) => void } = {},
+  opciones: { id?: string | number; invalidar?: string[]; alExito?: (dato: z.infer<T>) => void } = {},
 ) {
   const queryClient = useQueryClient();
   const clave = useRef(nuevoId());
   const mutacion = useMutation<z.infer<T>, ApiError, Record<string, unknown>>({
     mutationFn: (cuerpo) =>
-      opciones.id
-        ? actualizar(`/${recurso}/${encodeURIComponent(opciones.id)}`, esquema, cuerpo, clave.current)
+      opciones.id !== undefined
+        ? actualizar(`/${recurso}/${encodeURIComponent(String(opciones.id))}`, esquema, cuerpo, clave.current)
         : crear(`/${recurso}`, esquema, cuerpo, clave.current),
     onSuccess: async (dato) => {
       clave.current = nuevoId();
@@ -77,9 +77,9 @@ export function useAccion<T extends z.ZodTypeAny>(
 ) {
   const queryClient = useQueryClient();
   const clave = useRef(nuevoId());
-  return useMutation<z.infer<T>, ApiError, { id: string; cuerpo?: Record<string, unknown> }>({
+  return useMutation<z.infer<T>, ApiError, { id: string | number; cuerpo?: Record<string, unknown> }>({
     mutationFn: ({ id, cuerpo }) =>
-      crear(`/${recurso}/${encodeURIComponent(id)}/${accion}`, esquema, cuerpo ?? {}, clave.current),
+      crear(`/${recurso}/${encodeURIComponent(String(id))}/${accion}`, esquema, cuerpo ?? {}, clave.current),
     onSuccess: async (dato) => {
       clave.current = nuevoId();
       await Promise.all(

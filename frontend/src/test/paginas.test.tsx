@@ -44,6 +44,7 @@ const MOTO = {
   ...AUD,
 };
 const REVISION = {
+  id: 1,
   certificado: "CERT-001",
   placa: "ABC12D",
   soat: "",
@@ -254,7 +255,7 @@ describe("Contactos", () => {
     await userEvent.click(screen.getByRole("button", { name: "Editar revisión CERT-001" }));
     const rtm = screen.getByRole("dialog", { name: "Editar revisión CERT-001" });
     await userEvent.click(within(rtm).getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/revisiones/CERT-001", expect.anything(), expect.anything()));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/revisiones/1", expect.anything(), expect.anything()));
 
     await userEvent.click(screen.getByRole("button", { name: "Editar SOAT 12345-MUNDIAL" }));
     const soat = screen.getByRole("dialog", { name: "Editar SOAT 12345-MUNDIAL" });
@@ -263,7 +264,7 @@ describe("Contactos", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Anular revisión CERT-001" }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Anular revisión" })).getByRole("button", { name: "Anular" }));
-    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/revisiones/CERT-001/anular", {}, expect.anything()));
+    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/revisiones/1/anular", {}, expect.anything()));
     await userEvent.click(screen.getByRole("button", { name: "Anular SOAT 12345-MUNDIAL" }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Anular SOAT" })).getByRole("button", { name: "Anular" }));
     await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/soats/12345-MUNDIAL/anular", {}, expect.anything()));
@@ -433,10 +434,26 @@ describe("Motos", () => {
     expect(await screen.findByText("Propietario por definir")).toBeInTheDocument();
   });
 
+  it("en el detalle de la moto una RTM sin certificado muestra «—»", async () => {
+    responderGet({
+      "/motos/ABC12D": { ...MOTO, propietario: { nip: CONTACTO.nip, nombre: "CLIENTE DE PRUEBA", celular: "3000000000" } },
+      "/revisiones": paginado([{ ...REVISION, id: 7, certificado: null }]),
+      "/soats": paginado([]),
+      "/llamadas-rtm": paginado([]),
+    });
+    renderizar(
+      <Routes>
+        <Route path="/motos/:placa" element={<PaginaDetalleMoto />} />
+      </Routes>,
+      { ruta: "/motos/ABC12D" },
+    );
+    expect(await screen.findByRole("button", { name: "Editar revisión sin certificado" })).toBeInTheDocument();
+  });
+
   it("en el detalle de la moto se editan y anulan sus RTM y SOAT", async () => {
     responderGet({
       "/motos/ABC12D": { ...MOTO, propietario: { nip: CONTACTO.nip, nombre: "CLIENTE DE PRUEBA", celular: "3000000000" } },
-      "/revisiones": paginado([REVISION, { ...REVISION, certificado: "CERT-000", estado: "ANULADO", estado_actual: "ANULADO" }]),
+      "/revisiones": paginado([REVISION, { ...REVISION, id: 2, certificado: "CERT-000", estado: "ANULADO", estado_actual: "ANULADO" }]),
       "/soats": paginado([SOAT]),
       "/llamadas-rtm": paginado([]),
     });
@@ -451,7 +468,7 @@ describe("Motos", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Editar revisión CERT-001" }));
     const rtm = screen.getByRole("dialog", { name: "Editar revisión CERT-001" });
     await userEvent.click(within(rtm).getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/revisiones/CERT-001", expect.anything(), expect.anything()));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/revisiones/1", expect.anything(), expect.anything()));
     expect(screen.queryByRole("button", { name: "Editar revisión CERT-000" })).toBeNull();
 
     expect(screen.getByRole("button", { name: "Editar SOAT 12345-MUNDIAL" })).toBeInTheDocument();
@@ -487,7 +504,7 @@ describe("Revisiones y SOAT", () => {
     await userEvent.click(screen.getByRole("button", { name: "Anular revisión de ABC12D que vence el 06/11/2027" }));
     const confirmar = screen.getByRole("dialog", { name: "Anular revisión" });
     await userEvent.click(within(confirmar).getByRole("button", { name: "Anular" }));
-    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/revisiones/CERT-001/anular", {}, expect.anything()));
+    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/revisiones/1/anular", {}, expect.anything()));
   });
 
   it("edita una revisión", async () => {
@@ -504,7 +521,7 @@ describe("Revisiones y SOAT", () => {
     await userEvent.type(numero, "CERT-002");
     await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
     await waitFor(() =>
-      expect(api.patch).toHaveBeenCalledWith("/revisiones/CERT-001", expect.objectContaining({ estado: "DUPLICADO", certificado: "CERT-002" }), expect.anything()),
+      expect(api.patch).toHaveBeenCalledWith("/revisiones/1", expect.objectContaining({ estado: "DUPLICADO", certificado: "CERT-002" }), expect.anything()),
     );
   });
 

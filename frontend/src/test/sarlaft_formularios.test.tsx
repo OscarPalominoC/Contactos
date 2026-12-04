@@ -37,6 +37,7 @@ const MOTO = {
 };
 const MOTO_2 = { ...MOTO, placa: "XYZ98E", marca: "YAMAHA", linea: "NMAX" };
 const REVISION = {
+  id: 1,
   certificado: "RTM-1",
   placa: "XYZ98E",
   soat: "",

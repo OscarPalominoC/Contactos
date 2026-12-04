@@ -128,6 +128,7 @@ class BaseViewSet(
     """CRUD sin DELETE (se anula o inhabilita). Audita cada escritura."""
 
     campos_orden: tuple[str, ...] = ()
+    campos_anteriores: tuple[str, ...] = ()  # campos que, al cambiar, dejan su valor viejo en la auditoría
     serializer_escritura: type[BaseSerializer[Any]] | None = None
 
     def get_serializer_class(self) -> type[BaseSerializer[Any]]:
@@ -182,8 +183,12 @@ class BaseViewSet(
         if "actualizado_en" in {f.name for f in modelo._meta.get_fields()}:
             extra.update(actualizado_en=timezone.now(), actualizado_por=_nombre_usuario(self.request))
         clave_anterior = serializer.instance.pk if serializer.instance is not None else None
+        anteriores = {c: getattr(serializer.instance, c, None) for c in self.campos_anteriores}
         instancia = serializer.save(**extra)
         cambios = dict(serializer.validated_data)
+        for campo, valor in anteriores.items():
+            if getattr(instancia, campo, None) != valor:
+                cambios[f"{campo}_anterior"] = valor
         if clave_anterior is not None and instancia.pk != clave_anterior:
             cambios["clave_anterior"] = clave_anterior  # se corrigió el número (la llave) del registro
         auditar(self.request, "actualizar", instancia, cambios)

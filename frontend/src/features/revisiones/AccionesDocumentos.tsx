@@ -63,9 +63,9 @@ export function useAccionesDocumentos(): {
   const accionesRtm = (r: Revision) =>
     puede("revisiones.change_revision") && r.estado !== "ANULADO" ? (
       <Botones
-        nombre={`revisión ${r.certificado}`}
+        nombre={`revisión ${r.certificado ?? "sin certificado"}`}
         alEditar={() => setEditandoRtm(r)}
-        alCorregirPlaca={() => setCorrigiendoPlaca({ recurso: "revisiones", id: r.certificado, placa: r.placa })}
+        alCorregirPlaca={() => setCorrigiendoPlaca({ recurso: "revisiones", id: r.id, etiqueta: r.certificado ?? "sin certificado", placa: r.placa })}
         alAnular={() => setAnulandoRtm(r)}
       />
     ) : (
@@ -76,7 +76,7 @@ export function useAccionesDocumentos(): {
       <Botones
         nombre={`SOAT ${s.soat}`}
         alEditar={() => setEditandoSoat(s)}
-        alCorregirPlaca={() => setCorrigiendoPlaca({ recurso: "soats", id: s.soat, placa: s.placa ?? "" })}
+        alCorregirPlaca={() => setCorrigiendoPlaca({ recurso: "soats", id: s.soat, etiqueta: s.soat, placa: s.placa ?? "" })}
         alAnular={() => setAnulandoSoat(s)}
       />
     ) : (
@@ -93,13 +93,13 @@ export function useAccionesDocumentos(): {
         titulo="Anular revisión"
         mensaje={
           <p>
-            ¿Anular la revisión <strong>{anulandoRtm?.certificado}</strong> de la placa <strong>{anulandoRtm?.placa}</strong>? El
+            ¿Anular la revisión <strong>{anulandoRtm?.certificado ?? "sin certificado"}</strong> de la placa <strong>{anulandoRtm?.placa}</strong>? El
             registro se conserva marcado como anulado.
           </p>
         }
         textoConfirmar="Anular"
         cargando={anularRtm.isPending}
-        alConfirmar={() => anulandoRtm && anularRtm.mutate({ id: anulandoRtm.certificado })}
+        alConfirmar={() => anulandoRtm && anularRtm.mutate({ id: anulandoRtm.id })}
         alCerrar={() => setAnulandoRtm(null)}
       />
       <Confirmacion

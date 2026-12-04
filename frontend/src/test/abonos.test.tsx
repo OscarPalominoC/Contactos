@@ -87,6 +87,7 @@ const USO = {
   usado_por: "CAJERO",
 };
 const REVISION = {
+  id: 1,
   certificado: "RTM-9",
   placa: "ABC12D",
   soat: "",

@@ -104,7 +104,7 @@ export function FormularioRevision({
   const [estadoPresentante, setEstadoPresentante] = useState<EstadoPresentante>(null);
   const [editandoPropietario, setEditandoPropietario] = useState<Contacto | undefined>(undefined);
   const guardar = useGuardar("revisiones", revisionSchema, {
-    id: revision?.certificado,
+    id: revision?.id,
     invalidar: ["tablero", "ficha", "contactos"],
     alExito: alCerrar,
   });
@@ -122,7 +122,7 @@ export function FormularioRevision({
     setValores(
       revision
         ? {
-            certificado: revision.certificado,
+            certificado: revision.certificado ?? "",
             placa: revision.placa,
             fecha_certificado: revision.fecha_certificado ?? "",
             fecha_venc_certificado: revision.fecha_venc_certificado ?? "",
@@ -188,7 +188,7 @@ export function FormularioRevision({
     <>
       <DialogoFormulario
         abierto={abierto}
-        titulo={edicion ? `Editar revisión ${revision?.certificado}` : "Registrar revisión RTM"}
+        titulo={edicion ? `Editar revisión ${revision?.certificado ?? "sin certificado"}` : "Registrar revisión RTM"}
         alCerrar={alCerrar}
         alEnviar={enviar}
         enviando={guardar.isPending}

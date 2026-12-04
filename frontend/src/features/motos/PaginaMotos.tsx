@@ -204,7 +204,7 @@ export function PaginaDetalleMoto() {
           <TablaPaginada
             titulo="Revisiones"
             columnas={[
-              { clave: "c", titulo: "Certificado", celda: (r) => r.certificado },
+              { clave: "c", titulo: "Certificado", celda: (r) => r.certificado ?? "—" },
               { clave: "f", titulo: "Fecha", celda: (r) => formatearFecha(r.fecha_certificado) },
               { clave: "v", titulo: "Vence", celda: (r) => formatearFecha(r.fecha_venc_certificado) },
               { clave: "e", titulo: "Estado", celda: (r) => <InsigniaDocumento estado={r.estado_actual} /> },
@@ -213,7 +213,7 @@ export function PaginaDetalleMoto() {
             datos={revisiones.data}
             cargando={revisiones.isFetching}
             error={revisiones.error}
-            claveFila={(r) => r.certificado}
+            claveFila={(r) => String(r.id)}
             pagina={revisiones.pagina}
             alCambiarPagina={revisiones.setPagina}
           />

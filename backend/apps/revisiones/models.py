@@ -32,7 +32,8 @@ def estado_calculado(estado_guardado: str, vencimiento: date | None) -> str:
 class Revision(Auditable):
     """Sucesor de `revision`."""
 
-    certificado = models.CharField(max_length=45, primary_key=True)
+    id = models.BigAutoField(primary_key=True)
+    certificado = models.CharField(max_length=45, null=True, blank=True, unique=True)
     soat = models.CharField(max_length=45, blank=True, default="")
     fecha_soat = models.DateField(null=True, blank=True)
     fecha_venc_soat = models.DateField(null=True, blank=True)
@@ -63,9 +64,12 @@ class Revision(Auditable):
         ordering = ["-fecha_certificado"]
         verbose_name = "revisión RTM"
         verbose_name_plural = "revisiones RTM"
+        constraints = [
+            models.CheckConstraint(condition=~models.Q(certificado=""), name="revision_certificado_no_vacio")
+        ]
 
     def __str__(self) -> str:
-        return f"{self.certificado} ({self.moto_id})"
+        return f"{self.certificado or 'sin certificado'} ({self.moto_id})"
 
     @property
     def estado_actual(self) -> str:

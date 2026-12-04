@@ -338,6 +338,24 @@ class TestImportacionSegura:
         assert "excede" in rechazo.motivo
         assert Marca.objects.count() == 0
 
+    def test_varias_rtm_entran_y_el_certificado_repetido_es_duplicado(self, tmp_path: Path) -> None:
+        fila = (
+            "(NULL,'{c}',NULL,NULL,'2026-11-06','2027-11-06','ABC12D','0','1','{c}','2026-11-06','VIGENTE',NULL,'OP')"
+        )
+        filas = ",".join(fila.format(c=c) for c in ("C1", "C2", "C1"))
+        ruta = _escribir(tmp_path, f"INSERT INTO `revision` VALUES {filas};\n")  # noqa: S608
+        call_command("importar_legado", str(ruta), tablas=["revision"], informe=tmp_path / "i.md")
+        assert sorted(Revision.objects.values_list("certificado", flat=True)) == ["C1", "C2"]
+        assert ImportacionRechazo.objects.filter(tabla="revision", motivo="clave repetida en el legado").count() == 1
+
+    def test_certificado_largo_se_rechaza_sin_recortarlo(self, tmp_path: Path) -> None:
+        largo = "C" * 60
+        fila = f"(NULL,'{largo}',NULL,NULL,'2026-11-06','2027-11-06','ABC12D','0','1','X','2026-11-06','VIGENTE',NULL,'OP')"
+        ruta = _escribir(tmp_path, f"INSERT INTO `revision` VALUES {fila};\n")  # noqa: S608
+        call_command("importar_legado", str(ruta), tablas=["revision"], informe=tmp_path / "i.md")
+        assert Revision.objects.count() == 0
+        assert "excede" in ImportacionRechazo.objects.get(tabla="revision").motivo
+
     def test_al_avanzar_recibe_cada_tabla(self, dump: Path) -> None:
         from apps.comun.management.commands.importar_legado import importar_dump
 

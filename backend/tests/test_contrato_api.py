@@ -157,3 +157,11 @@ def test_cors_solo_origen_permitido(api_admin: ClienteApi) -> None:
     assert permitido["Access-Control-Allow-Origin"] == "http://localhost:5173"
     ajeno = api_admin.get("/api/v1/contactos", HTTP_ORIGIN="http://evil.example")
     assert "Access-Control-Allow-Origin" not in ajeno
+
+
+def test_rtm_se_identifica_por_id(api_admin: ClienteApi, revision: Any) -> None:
+    detalle = api_admin.get(f"/api/v1/revisiones/{revision.pk}")
+    assert detalle.status_code == 200
+    assert isinstance(detalle.json()["id"], int)
+    assert detalle.json()["certificado"] == revision.certificado
+    assert api_admin.get(f"/api/v1/revisiones/{revision.certificado}").status_code == 404

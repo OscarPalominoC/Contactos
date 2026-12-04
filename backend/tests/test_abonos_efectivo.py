@@ -144,7 +144,7 @@ class TestDestino:
         assert soat.json()["documento"] == "77-SURA"
         rtm = efectivo(con_abonos, tipo="rtm", valor=1000, documento="RTM-9")
         assert rtm.json()["documento"] == "RTM-9"
-        assert UsoAbonos.objects.filter(revision_id="RTM-9").count() == 1
+        assert UsoAbonos.objects.filter(revision__certificado="RTM-9").count() == 1
 
     def test_documento_de_otra_moto_o_de_otro_tipo(
         self, con_abonos: ClienteApi, moto_completa: Moto, revision: Revision

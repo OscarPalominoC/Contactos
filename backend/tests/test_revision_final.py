@@ -35,11 +35,11 @@ class TestFechasLegadasAlEditar:
     def test_editar_revision_con_vencimiento_legado_sugiere_uno_valido(
         self, api_usuario: ClienteApi, moto: Moto
     ) -> None:
-        Revision.objects.create(
+        rtm = Revision.objects.create(
             certificado="R-LEG", moto=moto, fecha_certificado=date(2017, 3, 1), fecha_venc_certificado=date(1899, 3, 1)
         )
         respuesta = api_usuario.patch(
-            "/api/v1/revisiones/R-LEG", {"estado": "DUPLICADO", "fecha_venc_certificado": None}
+            f"/api/v1/revisiones/{rtm.pk}", {"estado": "DUPLICADO", "fecha_venc_certificado": None}
         )
         assert respuesta.status_code == 200, respuesta.json()
         assert respuesta.json()["fecha_venc_certificado"] == "2018-03-01"

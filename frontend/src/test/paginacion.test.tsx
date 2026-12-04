@@ -51,6 +51,7 @@ const FILAS: Record<string, unknown> = {
     ...AUD,
   },
   "/revisiones": {
+    id: 1,
     certificado: "C1",
     placa: "ABC12D",
     ...PROPIETARIO,

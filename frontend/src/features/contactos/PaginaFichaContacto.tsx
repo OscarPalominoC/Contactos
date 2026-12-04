@@ -214,7 +214,7 @@ export function PaginaFichaContacto() {
             titulo="Revisiones"
             encabezados={["Certificado", "Placa", "Fecha", "Vence", "Estado", "Acciones"]}
             filas={ficha.revisiones.map((r) => [
-              r.certificado,
+              r.certificado ?? "—",
               r.placa,
               formatearFecha(r.fecha_certificado),
               formatearFecha(r.fecha_venc_certificado),

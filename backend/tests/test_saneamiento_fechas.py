@@ -84,14 +84,14 @@ class TestCumpleanosYFechaSegura:
 @pytest.mark.django_db
 class TestSerializacionSegura:
     def test_revision_con_fecha_insalvable_se_expone_null(self, api_usuario: ClienteApi, moto: Moto) -> None:
-        Revision.objects.create(
+        rara = Revision.objects.create(
             certificado="CERT-RARO",
             moto=moto,
             fecha_certificado=date(3196, 5, 1),
             fecha_venc_certificado=date(1899, 12, 30),
             fecha_soat=date(2012, 1, 1),
         )
-        datos = api_usuario.get("/api/v1/revisiones/CERT-RARO").json()
+        datos = api_usuario.get(f"/api/v1/revisiones/{rara.pk}").json()
         assert datos["fecha_certificado"] is None
         assert datos["fecha_venc_certificado"] is None
         assert datos["fecha_soat"] == "2012-01-01"

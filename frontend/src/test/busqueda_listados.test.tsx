@@ -37,6 +37,7 @@ const MOTO = {
   ...AUD,
 };
 const REVISION = {
+  id: 1,
   certificado: "CERT-001",
   placa: "ABC12D",
   ...PROPIETARIO,

@@ -171,7 +171,7 @@ class TestRevisionesYSoat:
         }
         assert api_usuario.post("/api/v1/revisiones", malo).status_code == 422
         assert api_usuario.post("/api/v1/revisiones", {"certificado": " ", "placa": "ABC12D"}).status_code == 422
-        assert api_usuario.patch(f"/api/v1/revisiones/{revision.certificado}", {"certificado": " "}).status_code == 422
+        assert api_usuario.patch(f"/api/v1/revisiones/{revision.pk}", {"certificado": " "}).status_code == 422
 
     def test_filtros_por_estado_calculado(
         self, api_usuario: ClienteApi, revision: Revision, moto: Moto, hoy: Any
@@ -185,14 +185,14 @@ class TestRevisionesYSoat:
         assert total(estado="VENCIDO") == 1
         assert total(estado="DUPLICADO") == 1
         assert total(vence_desde=hoy.isoformat(), vence_hasta=(hoy + timedelta(days=400)).isoformat()) == 2
-        datos = api_usuario.get("/api/v1/revisiones/VIEJA").json()
+        datos = api_usuario.get(f"/api/v1/revisiones/{Revision.objects.get(certificado='VIEJA').pk}").json()
         assert datos["estado_actual"] == "VENCIDO"
 
     def test_anular_revision(self, api_usuario: ClienteApi, revision: Revision) -> None:
-        respuesta = api_usuario.post(f"/api/v1/revisiones/{revision.certificado}/anular")
+        respuesta = api_usuario.post(f"/api/v1/revisiones/{revision.pk}/anular")
         assert respuesta.status_code == 200
         assert respuesta.json()["estado_actual"] == "ANULADO"
-        assert api_usuario.post(f"/api/v1/revisiones/{revision.certificado}/anular").status_code == 409
+        assert api_usuario.post(f"/api/v1/revisiones/{revision.pk}/anular").status_code == 409
         assert RegistroAuditoria.objects.filter(accion="anular").count() == 1
 
     def test_crear_soat(self, api_usuario: ClienteApi, moto: Moto, hoy: Any) -> None:

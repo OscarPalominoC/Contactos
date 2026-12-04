@@ -19,8 +19,10 @@ const formularioSchema = z.object({
 
 export interface DocumentoPlaca {
   recurso: "revisiones" | "soats";
-  /** Llave del documento en la API: certificado de la RTM o número de la póliza. */
-  id: string;
+  /** Llave del documento en la API: `id` de la RTM o número de la póliza. */
+  id: string | number;
+  /** Texto para mostrar: certificado de la RTM (o «sin certificado») o número de la póliza. */
+  etiqueta: string;
   placa: string;
 }
 
@@ -55,7 +57,7 @@ export function DialogoCorregirPlaca({ documento, alCerrar }: { documento: Docum
     accion.mutate({ id: documento.id, cuerpo: { placa: datos.placa } }, { onError: erroresServidor });
   };
 
-  const nombre = documento ? `${esRtm ? "de la RTM" : "del SOAT"} ${documento.id}` : "";
+  const nombre = documento ? `${esRtm ? "de la RTM" : "del SOAT"} ${documento.etiqueta}` : "";
   return (
     <Dialogo
       abierto={documento !== null}
