@@ -33,17 +33,26 @@ export const OPCIONES_ESTADO_EDITABLE = [
 const PATRON_PLACA = /^[A-Z0-9]{5,6}$/;
 
 const formularioRevisionSchema = z.object({
-  certificado: z.string().trim().min(1, "Escriba el número de certificado."),
+  aprobada: z.enum(["si", "no"]),
+  fecha_revision: fechaOpcional,
+  certificado: z.string().trim(),
   placa: z
     .string()
     .transform(normalizarPlaca)
     .pipe(z.string().regex(PATRON_PLACA, "Escriba una placa válida, por ejemplo ABC12D.")),
-  fecha_certificado: fechaOpcional.refine((v) => v !== "", "Indique la fecha del certificado."),
+  fecha_certificado: fechaOpcional,
   fecha_venc_certificado: fechaOpcional,
   nro_certificado_runt: z.string().trim(),
   nro_solicitud_runt: z.string().trim(),
   nro_autodeclaracion_runt: z.string().trim(),
   estado: z.enum(["VIGENTE", "DUPLICADO"]),
+}).superRefine((v, ctx) => {
+  if (v.aprobada === "si") {
+    if (v.certificado === "") ctx.addIssue({ code: "custom", path: ["certificado"], message: "Escriba el número de certificado." });
+    if (v.fecha_certificado === "") ctx.addIssue({ code: "custom", path: ["fecha_certificado"], message: "Indique la fecha del certificado." });
+  } else if (v.fecha_revision === "") {
+    ctx.addIssue({ code: "custom", path: ["fecha_revision"], message: "Indique la fecha de la revisión." });
+  }
 });
 type Valores = z.input<typeof formularioRevisionSchema>;
 
@@ -88,6 +97,8 @@ export function FormularioRevision({
   const abierto = revision !== undefined;
   const placaInicial = placaFija ?? motos?.[0]?.placa ?? "";
   const vacio: Valores = {
+    aprobada: "si",
+    fecha_revision: hoyBogota(),
     certificado: "",
     placa: placaInicial,
     fecha_certificado: hoyBogota(),
@@ -122,6 +133,8 @@ export function FormularioRevision({
     setValores(
       revision
         ? {
+            aprobada: revision.resultado === "RECHAZADA" ? "no" : "si",
+            fecha_revision: revision.fecha_revision ?? hoyBogota(),
             certificado: revision.certificado ?? "",
             placa: revision.placa,
             fecha_certificado: revision.fecha_certificado ?? "",
@@ -131,7 +144,7 @@ export function FormularioRevision({
             nro_autodeclaracion_runt: revision.nro_autodeclaracion_runt,
             estado: revision.estado === "DUPLICADO" ? "DUPLICADO" : "VIGENTE",
           }
-        : { ...vacio, fecha_certificado: hoyBogota() },
+        : { ...vacio, fecha_certificado: hoyBogota(), fecha_revision: hoyBogota() },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revision, setValores, reset]);
@@ -150,6 +163,10 @@ export function FormularioRevision({
     }
   };
 
+  const rechazada = valores.aprobada === "no";
+  // Después del reingreso el resultado ya no se cambia.
+  const resultadoFijo = Boolean(revision?.fecha_reingreso);
+
   const enviar = () => {
     const datos = validar(formularioRevisionSchema);
     let datosPresentante: z.output<typeof sarlaftSchema> | null = null;
@@ -160,16 +177,19 @@ export function FormularioRevision({
       datosPresentante = resultado.data;
     }
     if (!datos) return;
-    const cuerpo: Record<string, unknown> = {
-      fecha_certificado: datos.fecha_certificado,
-      fecha_venc_certificado: nulo(datos.fecha_venc_certificado),
-      nro_certificado_runt: datos.nro_certificado_runt,
-      nro_solicitud_runt: datos.nro_solicitud_runt,
-      nro_autodeclaracion_runt: datos.nro_autodeclaracion_runt,
-      estado: datos.estado,
-      // Al editar se puede corregir un número mal digitado: el servidor mueve los abonos al número nuevo.
-      certificado: datos.certificado,
-    };
+    // Rechazada: sin certificado, fechas del certificado ni RUNT (el servidor los rechaza si llegan).
+    const cuerpo: Record<string, unknown> = rechazada
+      ? { resultado: "RECHAZADA", fecha_revision: datos.fecha_revision, estado: datos.estado }
+      : {
+          resultado: "APROBADA",
+          fecha_certificado: datos.fecha_certificado,
+          fecha_venc_certificado: nulo(datos.fecha_venc_certificado),
+          nro_certificado_runt: datos.nro_certificado_runt,
+          nro_solicitud_runt: datos.nro_solicitud_runt,
+          nro_autodeclaracion_runt: datos.nro_autodeclaracion_runt,
+          estado: datos.estado,
+          certificado: datos.certificado,
+        };
     if (!edicion) {
       Object.assign(cuerpo, { placa: datos.placa, presentante_diferente: diferente });
       if (datosPresentante) cuerpo.presentante = cuerpoSarlaft(datosPresentante, { conNip: true });
@@ -188,7 +208,7 @@ export function FormularioRevision({
     <>
       <DialogoFormulario
         abierto={abierto}
-        titulo={edicion ? `Editar revisión ${revision?.certificado ?? "sin certificado"}` : "Registrar revisión RTM"}
+        titulo={edicion ? `Editar revisión ${revision?.certificado ?? "rechazada"}` : "Registrar revisión RTM"}
         alCerrar={alCerrar}
         alEnviar={enviar}
         enviando={guardar.isPending}
@@ -202,13 +222,26 @@ export function FormularioRevision({
             motos={edicion ? undefined : motos}
             fija={edicion || Boolean(placaFija)}
           />
-          <CampoTexto
-            etiqueta="Número de certificado"
-            value={valores.certificado}
-            onChange={cambiar("certificado")}
-            error={errores.certificado}
-            obligatorio
-          />
+          <fieldset className="col-span-full flex flex-wrap items-center gap-4" disabled={resultadoFijo}>
+            <legend className="mb-1 text-sm font-semibold">¿Fue aprobada?</legend>
+            <label className="casilla">
+              <input type="radio" name="aprobada" checked={!rechazada} onChange={() => setValores((v) => ({ ...v, aprobada: "si" }))} />
+              Sí
+            </label>
+            <label className="casilla">
+              <input type="radio" name="aprobada" checked={rechazada} onChange={() => setValores((v) => ({ ...v, aprobada: "no" }))} />
+              No
+            </label>
+          </fieldset>
+          {!rechazada && (
+            <CampoTexto
+              etiqueta="Número de certificado"
+              value={valores.certificado}
+              onChange={cambiar("certificado")}
+              error={errores.certificado}
+              obligatorio
+            />
+          )}
           {!edicion && propietario && (
             <fieldset className="glass-subtle col-span-full rounded-xl p-3">
               <legend className="px-1 text-sm font-semibold">Propietario</legend>
@@ -279,6 +312,19 @@ export function FormularioRevision({
               />
             </fieldset>
           )}
+          {rechazada ? (
+            <CampoTexto
+              etiqueta="Fecha de la revisión"
+              type="date"
+              value={valores.fecha_revision}
+              onChange={cambiar("fecha_revision")}
+              error={errores.fecha_revision}
+              obligatorio
+              ayuda="Día en que se hizo la revisión. Puede volver a ingresar hasta 15 días después."
+              disabled={resultadoFijo}
+            />
+          ) : (
+            <>
           <CampoTexto
             etiqueta="Fecha del certificado"
             type="date"
@@ -303,6 +349,8 @@ export function FormularioRevision({
             onChange={cambiar("nro_autodeclaracion_runt")}
             error={errores.nro_autodeclaracion_runt}
           />
+            </>
+          )}
           <CampoSeleccion etiqueta="Estado" value={valores.estado} onChange={cambiar("estado")} error={errores.estado} opciones={OPCIONES_ESTADO_EDITABLE} />
         </div>
       </DialogoFormulario>

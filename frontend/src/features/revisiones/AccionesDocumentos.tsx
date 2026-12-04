@@ -1,4 +1,4 @@
-import { Ban, Pencil, Replace } from "lucide-react";
+import { Ban, Pencil, Replace, RotateCcw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { useSesion } from "../../app/sesion";
@@ -7,6 +7,7 @@ import { Confirmacion } from "../../components/ui/Dialogo";
 import { revisionSchema, soatSchema, type Revision, type Soat } from "../../services/esquemas";
 import { useAccion } from "../../utils/consultas";
 import { FormularioSoat } from "../soat/FormularioSoat";
+import { DialogoReingreso } from "./DialogoReingreso";
 import { DialogoCorregirPlaca, type DocumentoPlaca } from "./DialogoCorregirPlaca";
 import { FormularioRevision } from "./FormularioRevision";
 
@@ -15,8 +16,10 @@ function Botones({
   alEditar,
   alCorregirPlaca,
   alAnular,
+  alReingresar,
 }: {
   nombre: string;
+  alReingresar?: () => void;
   alEditar: () => void;
   alCorregirPlaca: () => void;
   alAnular: () => void;
@@ -34,6 +37,11 @@ function Botones({
       >
         Corregir placa
       </Boton>
+      {alReingresar && (
+        <Boton variante="texto" onClick={alReingresar} aria-label={`Reingreso de ${nombre}`} icono={<RotateCcw aria-hidden="true" size={18} />}>
+          Reingreso
+        </Boton>
+      )}
       <Boton variante="texto" onClick={alAnular} aria-label={`Anular ${nombre}`} icono={<Ban aria-hidden="true" size={18} />}>
         Anular
       </Boton>
@@ -54,6 +62,7 @@ export function useAccionesDocumentos(): {
   const [editandoRtm, setEditandoRtm] = useState<Revision | undefined>();
   const [editandoSoat, setEditandoSoat] = useState<Soat | undefined>();
   const [corrigiendoPlaca, setCorrigiendoPlaca] = useState<DocumentoPlaca | null>(null);
+  const [reingresando, setReingresando] = useState<Revision | null>(null);
   const [anulandoRtm, setAnulandoRtm] = useState<Revision | null>(null);
   const [anulandoSoat, setAnulandoSoat] = useState<Soat | null>(null);
   const invalidar = ["tablero", "ficha"];
@@ -63,8 +72,9 @@ export function useAccionesDocumentos(): {
   const accionesRtm = (r: Revision) =>
     puede("revisiones.change_revision") && r.estado !== "ANULADO" ? (
       <Botones
-        nombre={`revisión ${r.certificado ?? "sin certificado"}`}
+        nombre={r.resultado === "RECHAZADA" ? `revisión rechazada de ${r.placa}` : `revisión ${r.certificado ?? "sin certificado"}`}
         alEditar={() => setEditandoRtm(r)}
+        alReingresar={r.reingreso_disponible ? () => setReingresando(r) : undefined}
         alCorregirPlaca={() => setCorrigiendoPlaca({ recurso: "revisiones", id: r.id, etiqueta: r.certificado ?? "sin certificado", placa: r.placa })}
         alAnular={() => setAnulandoRtm(r)}
       />
@@ -87,6 +97,7 @@ export function useAccionesDocumentos(): {
     <>
       <FormularioRevision revision={editandoRtm} alCerrar={() => setEditandoRtm(undefined)} />
       <FormularioSoat soat={editandoSoat} alCerrar={() => setEditandoSoat(undefined)} />
+      <DialogoReingreso revision={reingresando} alCerrar={() => setReingresando(null)} />
       <DialogoCorregirPlaca documento={corrigiendoPlaca} alCerrar={() => setCorrigiendoPlaca(null)} />
       <Confirmacion
         abierto={anulandoRtm !== null}

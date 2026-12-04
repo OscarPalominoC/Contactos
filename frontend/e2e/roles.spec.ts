@@ -6,7 +6,7 @@ declare const process: { env: Record<string, string | undefined> };
 
 /**
  * Pruebas de punta a punta por rol contra el stack aislado check-e2e (scripts/e2e.sh).
- * Usuario normal: ve y registra revisiones (también con presentante) y no entra al SARLAFT.
+ * Usuario normal: ve y registra revisiones (también con presentante) y exporta el SARLAFT (desde el 2026-11-30), pero no administra usuarios.
  * Administrador: ve todas las revisiones, registra una desde la moto y revisa y exporta el SARLAFT.
  */
 const ADMIN = { nip: process.env.E2E_ADMIN_NIP ?? "", clave: process.env.E2E_ADMIN_CLAVE ?? "" };
@@ -54,9 +54,9 @@ test.describe.serial("Usuario normal", () => {
   });
   test.afterAll(async () => page.close());
 
-  test("el menú muestra revisiones pero no SARLAFT ni usuarios", async () => {
+  test("el menú muestra revisiones y SARLAFT, pero no usuarios", async () => {
     await expect(menu(page).getByRole("link", { name: "Revisiones RTM" })).toBeVisible();
-    await expect(menu(page).getByRole("link", { name: "SARLAFT" })).toHaveCount(0);
+    await expect(menu(page).getByRole("link", { name: "SARLAFT" })).toBeVisible();
     await expect(menu(page).getByRole("link", { name: "Usuarios" })).toHaveCount(0);
   });
 
@@ -104,10 +104,10 @@ test.describe.serial("Usuario normal", () => {
     await expect(page.getByRole("table").getByRole("link", { name: "LEG12A" })).toBeVisible();
   });
 
-  test("no puede entrar al SARLAFT aunque escriba la dirección", async () => {
-    await page.goto("sarlaft");
+  test("no puede entrar a Usuarios aunque escriba la dirección", async () => {
+    await page.goto("usuarios");
     await expect(page.getByRole("heading", { level: 1, name: "Tablero" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Exportar SARLAFT" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Usuarios" })).toHaveCount(0);
   });
 });
 

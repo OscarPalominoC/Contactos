@@ -56,8 +56,9 @@ export function PaginaRevisiones() {
 
   const columnas: Columna<Revision>[] = [
     { clave: "placa", titulo: "Placa", celda: (r) => <EnlacePlaca placa={r.placa} /> },
-    { clave: "fecha", titulo: "Vigencia", celda: (r) => formatearFecha(r.fecha_certificado), ordenable: "fecha_certificado" },
+    { clave: "fecha", titulo: "Vigencia", celda: (r) => formatearFecha(r.fecha_certificado ?? r.fecha_revision), ordenable: "fecha_certificado" },
     { clave: "vence", titulo: "Vencimiento", celda: (r) => formatearFecha(r.fecha_venc_certificado), ordenable: "fecha_venc_certificado" },
+    { clave: "resultado", titulo: "Resultado", celda: (r) => (r.resultado === "RECHAZADA" ? "Rechazada" : "Aprobada") },
     { clave: "estado", titulo: "Estado", celda: (r) => <InsigniaDocumento estado={r.estado_actual} /> },
     { clave: "propietario", titulo: "Propietario", celda: (r) => <EnlaceContacto nip={r.propietario_nip} nombre={r.propietario_nombre} /> },
     {
