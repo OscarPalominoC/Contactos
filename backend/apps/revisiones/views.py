@@ -84,12 +84,17 @@ class RevisionViewSet(AnulableMixin, BaseViewSet):
     serializer_class = RevisionSerializer
     serializer_escritura = RevisionEscrituraSerializer
     filterset_class = FiltroRevisiones
-    lookup_field = "certificado"
-    lookup_value_regex = "[^/]+"
-    campos_orden = ("fecha_certificado", "fecha_venc_certificado", "certificado", "fecha_registro")
+    lookup_value_regex = r"\d+"
+    campos_orden = ("id", "fecha_certificado", "fecha_venc_certificado", "certificado", "fecha_registro")
+    campos_anteriores = ("certificado",)
 
     def get_queryset(self) -> Any:
-        return super().get_queryset().prefetch_related("moto__contacto").order_by("-fecha_certificado", "certificado")
+        return (
+            super()
+            .get_queryset()
+            .prefetch_related("moto__contacto")
+            .order_by("-fecha_certificado", "certificado", "id")
+        )
 
 
 @extend_schema(tags=["SOAT"])

@@ -38,7 +38,7 @@ class Canal:
     motivo: str
 
 
-RTM = Canal(Revision, "certificado", "fecha_venc_certificado", LlamadaRtm, "contactar_rtm", "RTM", "rtmyg")
+RTM = Canal(Revision, "id", "fecha_venc_certificado", LlamadaRtm, "contactar_rtm", "RTM", "rtmyg")
 SOAT = Canal(Soat, "soat", "fecha_venc_soat", LlamadaSoat, "contactar_soat", "SOAT", "soat")
 
 

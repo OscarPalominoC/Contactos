@@ -46,7 +46,7 @@ class TestSinPresentante:
         assert respuesta.status_code == 201, respuesta.json()
 
     def test_editar_revision_legado_no_exige_sarlaft(self, api_usuario: ClienteApi, revision: Revision) -> None:
-        respuesta = api_usuario.patch(f"/api/v1/revisiones/{revision.certificado}", {"nro_solicitud_runt": "77"})
+        respuesta = api_usuario.patch(f"/api/v1/revisiones/{revision.pk}", {"nro_solicitud_runt": "77"})
         assert respuesta.status_code == 200, respuesta.json()
 
 
@@ -115,5 +115,5 @@ class TestConPresentante:
         api_usuario.post(
             "/api/v1/revisiones", rtm(moto_completa.placa, presentante_diferente=True, presentante=presentante())
         )
-        detalle = api_usuario.get("/api/v1/revisiones/RTM-100").json()
+        detalle = api_usuario.get(f"/api/v1/revisiones/{Revision.objects.get(certificado='RTM-100').pk}").json()
         assert detalle["presentante_nombre"] == "FAVOR VECINO"

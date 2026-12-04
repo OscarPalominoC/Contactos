@@ -19,6 +19,7 @@ vi.mock("../app/sesion", () => ({
 
 const AUD = { creado_en: null, actualizado_en: null, creado_por: "", actualizado_por: "" };
 const REVISION = {
+  id: 1,
   certificado: "RTM-1",
   placa: "ABC12D",
   propietario_nip: null,
@@ -87,7 +88,7 @@ describe("Corregir placa de una RTM o un SOAT", () => {
     await userEvent.type(within(dialogo).getByLabelText(/Placa/), "xyz98a");
     await userEvent.click(within(dialogo).getByRole("button", { name: "Corregir placa" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
-    expect(api.post.mock.calls[0]?.[0]).toBe("/revisiones/RTM-1/cambiar-placa");
+    expect(api.post.mock.calls[0]?.[0]).toBe("/revisiones/1/cambiar-placa");
     expect(api.post.mock.calls[0]?.[1]).toEqual({ placa: "XYZ98A" });
     expect(await within(dialogo).findByText("La moto ABC12D quedó sin registros.")).toBeInTheDocument();
     expect(within(dialogo).getByText("XYZ98A")).toBeInTheDocument();

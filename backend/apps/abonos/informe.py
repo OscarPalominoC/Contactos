@@ -29,11 +29,13 @@ def datos_informe(desde: date, hasta: date) -> dict[str, Any]:
     """Abonos recibidos y usos hechos en el período; el saldo pendiente es el de hoy, de todos los abonos activos."""
     abonos = list(
         Abono.objects.filter(fecha__date__range=(desde, hasta))
-        .prefetch_related("lineas", "detalles_uso__uso")
+        .select_related("revision")
+        .prefetch_related("lineas", "detalles_uso__uso__revision")
         .order_by("consecutivo")
     )
     usos = list(
         UsoAbonos.objects.filter(fecha__date__range=(desde, hasta))
+        .select_related("revision")
         .prefetch_related("detalles__abono")
         .order_by("fecha", "id")
     )
@@ -60,11 +62,15 @@ def datos_saldo_cliente(contacto: Contacto, generado_por: str) -> dict[str, Any]
     """Todo el historial de abonos del cliente (recibos, líneas y usos) con el saldo de hoy, total y por moto."""
     abonos = list(
         Abono.objects.filter(contacto_id=contacto.nip)
-        .prefetch_related("lineas", "detalles_uso__uso")
+        .select_related("revision")
+        .prefetch_related("lineas", "detalles_uso__uso__revision")
         .order_by("consecutivo")
     )
     usos = list(
-        UsoAbonos.objects.filter(contacto_id=contacto.nip).prefetch_related("detalles__abono").order_by("fecha", "id")
+        UsoAbonos.objects.filter(contacto_id=contacto.nip)
+        .select_related("revision")
+        .prefetch_related("detalles__abono")
+        .order_by("fecha", "id")
     )
     por_moto = (
         LineaAbono.objects.filter(abono__contacto_id=contacto.nip, abono__estado="activo", saldo__gt=0)

@@ -56,7 +56,7 @@ def _verificar_llaves_foraneas() -> None:
 @pytest.mark.parametrize("rol", ROLES)
 def test_todos_los_roles_editan_y_anulan_rtm(api: ClienteApi, grupos: None, revision: Revision, rol: str) -> None:
     api.force_authenticate(crear_usuario("810001", rol))
-    ruta = f"/api/v1/revisiones/{revision.certificado}"
+    ruta = f"/api/v1/revisiones/{revision.pk}"
     editada = api.patch(ruta, {"nro_certificado_runt": "R-1"})
     assert editada.status_code == 200, editada.json()
     assert editada.json()["nro_certificado_runt"] == "R-1"
@@ -73,33 +73,36 @@ def test_todos_los_roles_editan_y_anulan_soat(api: ClienteApi, grupos: None, soa
 
 
 class TestCorregirCertificadoRtm:
-    def test_cambia_el_numero_y_mueve_abonos_y_usos(
+    def test_cambia_el_numero_sin_mover_el_id_ni_los_vinculos(
         self, api_usuario: ClienteApi, revision: Revision, moto: Moto
     ) -> None:
         abono = _abono(moto, 1, revision=revision)
         uso = _uso(moto, revision=revision)
-        respuesta = api_usuario.patch(f"/api/v1/revisiones/{revision.certificado}", {"certificado": " cert-002 "})
+        respuesta = api_usuario.patch(f"/api/v1/revisiones/{revision.pk}", {"certificado": " cert-002 "})
         assert respuesta.status_code == 200, respuesta.json()
         assert respuesta.json()["certificado"] == "CERT-002"
         _verificar_llaves_foraneas()
+        assert respuesta.json()["id"] == revision.pk
         assert not Revision.objects.filter(certificado="CERT-001").exists()
         nueva = Revision.objects.get(certificado="CERT-002")
+        assert nueva.pk == revision.pk
         assert nueva.moto_id == moto.placa
         abono.refresh_from_db()
         uso.refresh_from_db()
-        assert abono.revision_id == "CERT-002"
-        assert uso.revision_id == "CERT-002"
+        assert abono.revision_id == revision.pk
+        assert uso.revision_id == revision.pk
         registro = RegistroAuditoria.objects.filter(accion="actualizar").latest("id")
-        assert "CERT-001" in str(registro.cambios)
+        assert registro.objeto_id == str(revision.pk)
+        assert registro.cambios["certificado_anterior"] == "CERT-001"
 
     def test_no_choca_con_otro_certificado(self, api_usuario: ClienteApi, revision: Revision, moto: Moto) -> None:
         Revision.objects.create(certificado="CERT-009", moto=moto)
-        respuesta = api_usuario.patch(f"/api/v1/revisiones/{revision.certificado}", {"certificado": "cert-009"})
+        respuesta = api_usuario.patch(f"/api/v1/revisiones/{revision.pk}", {"certificado": "cert-009"})
         assert respuesta.status_code == 409
         assert Revision.objects.filter(certificado="CERT-001").exists()
 
     def test_mismo_numero_no_cambia_nada(self, api_usuario: ClienteApi, revision: Revision) -> None:
-        respuesta = api_usuario.patch(f"/api/v1/revisiones/{revision.certificado}", {"certificado": "cert-001"})
+        respuesta = api_usuario.patch(f"/api/v1/revisiones/{revision.pk}", {"certificado": "cert-001"})
         assert respuesta.status_code == 200
         assert respuesta.json()["certificado"] == "CERT-001"
 

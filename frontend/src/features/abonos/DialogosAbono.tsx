@@ -131,7 +131,7 @@ export function DialogoHacerEfectivo({
 
   const documentos =
     tipo === "rtm"
-      ? revisiones.filter((r) => r.placa === placa).map((r) => ({ valor: r.certificado, texto: `${r.certificado} · ${formatearFecha(r.fecha_certificado)}` }))
+      ? revisiones.filter((r) => r.placa === placa && r.certificado !== null).map((r) => ({ valor: r.certificado ?? "", texto: `${r.certificado} · ${formatearFecha(r.fecha_certificado)}` }))
       : soats.filter((s) => s.placa === placa).map((s) => ({ valor: s.soat, texto: `${s.soat} · ${formatearFecha(s.fecha_soat)}` }));
   const totalPorMoto = [...saldos.keys()].reduce((suma, p) => suma + (leerPesos(porMoto[p] ?? "") || 0), 0);
   const servidor = guardar.error?.erroresDeCampo() ?? {};

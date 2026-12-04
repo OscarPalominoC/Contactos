@@ -1,4 +1,4 @@
-"""Corrección de llaves primarias (número de certificado, póliza SOAT, placa de la moto)."""
+"""Corrección de llaves primarias (póliza SOAT, placa de la moto, documento del contacto)."""
 
 from typing import Any
 

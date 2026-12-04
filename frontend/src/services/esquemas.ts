@@ -131,7 +131,8 @@ export const ESTADOS_DOCUMENTO = ["VIGENTE", "VENCIDO", "DUPLICADO", "ANULADO", 
 export type EstadoDocumento = (typeof ESTADOS_DOCUMENTO)[number];
 
 export const revisionSchema = z.object({
-  certificado: texto,
+  id: z.number(),
+  certificado: z.string().nullable(),
   placa: texto,
   ...propietario,
   presentante_nip: z.string().nullable().optional(),
@@ -245,7 +246,8 @@ export const abonoSchema = z.object({
   usado_en: textoNulo,
   usado_por: texto,
   observacion_uso: texto,
-  revision: textoNulo,
+  revision: z.number().nullable(),
+  revision_certificado: z.string().nullable().default(null),
   soat: textoNulo,
   anulado_en: textoNulo,
   anulado_por: texto,

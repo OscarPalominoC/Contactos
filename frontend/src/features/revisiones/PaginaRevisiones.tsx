@@ -128,7 +128,7 @@ export function PaginaRevisiones() {
             datos={lista.data}
             cargando={lista.isFetching}
             error={lista.error}
-            claveFila={(r) => r.certificado}
+            claveFila={(r) => String(r.id)}
             pagina={lista.pagina}
             alCambiarPagina={lista.setPagina}
             orden={lista.orden}
@@ -142,13 +142,13 @@ export function PaginaRevisiones() {
         titulo="Anular revisión"
         mensaje={
           <p>
-            ¿Anular la revisión <strong>{anulando?.certificado}</strong> de la placa <strong>{anulando?.placa}</strong>? El registro
+            ¿Anular la revisión <strong>{anulando?.certificado ?? "sin certificado"}</strong> de la placa <strong>{anulando?.placa}</strong>? El registro
             se conserva marcado como anulado.
           </p>
         }
         textoConfirmar="Anular"
         cargando={anular.isPending}
-        alConfirmar={() => anulando && anular.mutate({ id: anulando.certificado })}
+        alConfirmar={() => anulando && anular.mutate({ id: anulando.id })}
         alCerrar={() => setAnulando(null)}
       />
     </>

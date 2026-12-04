@@ -4,7 +4,7 @@ import re
 from datetime import date
 from typing import Any
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -41,6 +41,7 @@ class RevisionSerializer(FechasSegurasMixin, serializers.ModelSerializer):  # ty
     class Meta:
         model = Revision
         fields = [
+            "id",
             "certificado",
             "placa",
             "propietario_nip",
@@ -70,6 +71,7 @@ class RevisionSerializer(FechasSegurasMixin, serializers.ModelSerializer):  # ty
 
 
 class RevisionEscrituraSerializer(SerializerEstricto):
+    certificado = serializers.CharField(max_length=45)
     placa = serializers.CharField(max_length=10, write_only=True)
     estado = serializers.ChoiceField(choices=[(e, e) for e in ESTADOS_EDITABLES], default="VIGENTE")
     presentante_diferente = serializers.BooleanField(
@@ -97,14 +99,15 @@ class RevisionEscrituraSerializer(SerializerEstricto):
             "presentante_diferente",
             "presentante",
         ]
-        extra_kwargs: dict[str, dict[str, Any]] = {"certificado": {"validators": []}}
 
     def validate_certificado(self, valor: str) -> str:
         limpio = valor.strip().upper()
         if not limpio:
             raise serializers.ValidationError("El número de certificado es obligatorio.")
-        actual = getattr(self.instance, "certificado", None)
-        if limpio != actual and Revision.objects.filter(certificado=limpio).exists():
+        repetido = Revision.objects.filter(certificado=limpio)
+        if self.instance is not None:
+            repetido = repetido.exclude(pk=self.instance.pk)
+        if repetido.exists():
             raise Conflicto("Ya existe una revisión con ese certificado.")
         return limpio
 
@@ -173,16 +176,27 @@ class RevisionEscrituraSerializer(SerializerEstricto):
     def create(self, datos: dict[str, Any]) -> Revision:
         if self._presentante is not None:
             datos["presentante"] = guardar_presentante(self._presentante, self.context["request"])
-        revision: Revision = super().create(datos)
+        try:
+            with transaction.atomic():
+                revision: Revision = super().create(datos)
+        except IntegrityError as error:
+            raise _conflicto_de_certificado(error) from error
         return revision
 
     def update(self, instancia: Revision, datos: dict[str, Any]) -> Revision:
-        nuevo = datos.pop("certificado", instancia.certificado)
-        with transaction.atomic():
-            if nuevo != instancia.certificado:
-                instancia = cambiar_llave(instancia, nuevo)
-            revision: Revision = super().update(instancia, datos)
+        try:
+            with transaction.atomic():
+                revision: Revision = super().update(instancia, datos)
+        except IntegrityError as error:
+            raise _conflicto_de_certificado(error) from error
         return revision
+
+
+def _conflicto_de_certificado(error: IntegrityError) -> Exception:
+    """Una carrera entre dos registros del mismo certificado la resuelve la base: se responde como un conflicto."""
+    if "revisiones_revision_certificado_key" in str(error):
+        return Conflicto("Ya existe una revisión con ese certificado.")
+    return error
 
 
 def guardar_presentante(serializer: ContactoEscrituraSerializer, request: Any) -> Contacto:

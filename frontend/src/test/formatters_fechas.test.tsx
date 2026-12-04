@@ -54,6 +54,7 @@ describe("cumpleanos con datos del legado", () => {
 
 const AUD = { creado_en: null, actualizado_en: null, creado_por: "", actualizado_por: "" };
 const REVISION_CORRUPTA = {
+  id: 1,
   certificado: "CERT-RARO",
   placa: "LZB56D",
   soat: "",

@@ -53,7 +53,13 @@ class AbonoViewSet(BaseViewSet):
         super().initial(request, *args, **kwargs)
 
     def get_queryset(self) -> Any:
-        return super().get_queryset().prefetch_related("lineas", "detalles_uso__uso").order_by("-consecutivo")
+        return (
+            super()
+            .get_queryset()
+            .select_related("revision")
+            .prefetch_related("lineas", "detalles_uso__uso__revision")
+            .order_by("-consecutivo")
+        )
 
     @extend_schema(
         summary="Corregir las líneas de un abono sin usar (solo administrador)",
@@ -87,7 +93,8 @@ class AbonoViewSet(BaseViewSet):
                     "valor_anterior": valor_anterior,
                 },
             )
-        return Response(AbonoSerializer(Abono.objects.prefetch_related("lineas").get(pk=abono.pk)).data)
+        actualizado = Abono.objects.select_related("revision").prefetch_related("lineas").get(pk=abono.pk)
+        return Response(AbonoSerializer(actualizado).data)
 
     def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         if not kwargs.get("partial"):

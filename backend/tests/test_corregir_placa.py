@@ -15,7 +15,7 @@ pytestmark = pytest.mark.django_db
 
 
 def _rutas(revision: Revision) -> str:
-    return f"/api/v1/revisiones/{revision.certificado}/cambiar-placa"
+    return f"/api/v1/revisiones/{revision.pk}/cambiar-placa"
 
 
 def _verificar_llaves_foraneas() -> None:
@@ -152,7 +152,7 @@ class TestCorregirPlacaRtm:
     def test_queda_auditado(self, api_usuario: ClienteApi, revision: Revision) -> None:
         api_usuario.post(_rutas(revision), {"placa": "QWE45F"})
         registro = RegistroAuditoria.objects.get(accion="corregir_placa")
-        assert registro.objeto_id == "CERT-001"
+        assert registro.objeto_id == str(revision.pk)
         assert registro.cambios == {"placa": ["ABC12D", "QWE45F"]}
 
     def test_abono_del_documento_sigue_al_documento(

@@ -20,7 +20,9 @@ MAXIMO_LINEAS = 10
 
 
 def documento_de(uso: UsoAbonos) -> str:
-    return uso.revision_id or uso.soat_id or ""
+    if uso.revision is not None:
+        return uso.revision.certificado or ""
+    return uso.soat_id or ""
 
 
 class UsoDeAbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
@@ -57,7 +59,10 @@ class AbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
     estado_nombre = serializers.CharField(source="get_estado_display", read_only=True)
     sede_nombre = serializers.CharField(source="get_sede_display", read_only=True)
     nip_contacto = serializers.CharField(source="contacto_id", read_only=True)
-    revision = serializers.CharField(source="revision_id", read_only=True, allow_null=True)
+    revision = serializers.IntegerField(source="revision_id", read_only=True, allow_null=True)
+    revision_certificado = serializers.CharField(
+        source="revision.certificado", read_only=True, default=None, allow_null=True
+    )
     soat = serializers.CharField(source="soat_id", read_only=True, allow_null=True)
     valor_usado = serializers.IntegerField(read_only=True)
     usos = UsoDeAbonoSerializer(source="detalles_uso", many=True, read_only=True)
@@ -89,6 +94,7 @@ class AbonoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
             "usado_por",
             "observacion_uso",
             "revision",
+            "revision_certificado",
             "soat",
             "anulado_en",
             "anulado_por",

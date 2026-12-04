@@ -220,6 +220,7 @@ class Tabla:
     modelo: type[models.Model]
     convertir: Callable[[list[Valor], Resultado], models.Model]
     columnas: int
+    clave_unica: str | None = None  # campo que identifica la fila cuando la llave primaria la asigna la base
 
 
 TABLAS = [
@@ -227,7 +228,7 @@ TABLAS = [
     Tabla("linea", Linea, conv_linea, 2),
     Tabla("contacto", Contacto, conv_contacto, 12),
     Tabla("moto", Moto, conv_moto, 11),
-    Tabla("revision", Revision, conv_revision, 14),
+    Tabla("revision", Revision, conv_revision, 14, clave_unica="certificado"),
     Tabla("soat1", Soat, conv_soat, 7),
     Tabla("bitacora_llamadas", LlamadaCumpleanos, conv_llamada_cumple, 8),
     Tabla("bitacora_llamadas_rtmyg", LlamadaRtm, _conv_llamada_placa(LlamadaRtm, 7, 8), 9),
@@ -237,14 +238,14 @@ TABLAS = [
 
 
 def ajustar_longitudes(instancia: models.Model, resultado: Resultado) -> None:
-    """Recorta los textos que exceden `max_length`; si es la clave primaria, la fila se rechaza."""
+    """Recorta los textos que exceden `max_length`; si es la clave primaria o única, la fila se rechaza."""
     for campo in instancia._meta.fields:
         if not isinstance(campo, models.CharField) or not campo.max_length:
             continue
         valor = getattr(instancia, campo.attname)
         if not isinstance(valor, str) or len(valor) <= campo.max_length:
             continue
-        if campo.primary_key:
+        if campo.primary_key or campo.unique:
             raise FilaInvalidaError(f"{campo.name} excede {campo.max_length} caracteres")
         setattr(instancia, campo.attname, valor[: campo.max_length])
         resultado.contar(f"{campo.name} recortado a {campo.max_length} caracteres")
@@ -291,7 +292,7 @@ def importar_tabla(ruta: Path, tabla: Tabla) -> Resultado:
                 rechazos.append(ImportacionRechazo(tabla=tabla.legada, fila_origen=repr(fila)[:2000], motivo=str(exc)))
                 resultado.rechazadas += 1
                 continue
-            clave = instancia.pk
+            clave = getattr(instancia, tabla.clave_unica) if tabla.clave_unica else instancia.pk
             if clave in vistas:
                 rechazos.append(
                     ImportacionRechazo(
