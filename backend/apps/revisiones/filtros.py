@@ -4,7 +4,7 @@ import django_filters
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
-from apps.revisiones.models import ESTADOS_DOCUMENTO, Revision, Soat
+from apps.revisiones.models import ESTADOS_DOCUMENTO, RESULTADOS, Revision, Soat
 
 
 class _FiltroVigencia(django_filters.FilterSet):  # type: ignore[misc]
@@ -36,6 +36,7 @@ class FiltroRevisiones(_FiltroVigencia):
     campo_numero = "certificado"
 
     estado = django_filters.ChoiceFilter(choices=ESTADOS_DOCUMENTO, method="filtrar_estado_actual")
+    resultado = django_filters.ChoiceFilter(choices=RESULTADOS)
     placa = django_filters.CharFilter(field_name="moto_id")
     q = django_filters.CharFilter(method="buscar", help_text="Busca por placa o por número de certificado.")
     vence_desde = django_filters.DateFilter(field_name="fecha_venc_certificado", lookup_expr="gte")
@@ -43,7 +44,7 @@ class FiltroRevisiones(_FiltroVigencia):
 
     class Meta:
         model = Revision
-        fields = ["estado", "placa", "q", "vence_desde", "vence_hasta"]
+        fields = ["estado", "resultado", "placa", "q", "vence_desde", "vence_hasta"]
 
 
 class FiltroSoats(_FiltroVigencia):

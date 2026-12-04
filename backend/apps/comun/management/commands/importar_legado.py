@@ -27,7 +27,7 @@ from apps.comun.models import ImportacionRechazo
 from apps.contactos.models import Contacto
 from apps.cuentas.models import ROLES, Ingreso, Usuario
 from apps.llamadas.models import LlamadaCumpleanos, LlamadaRtm, LlamadaSoat
-from apps.revisiones.models import Revision, Soat
+from apps.revisiones.models import Revision, Soat, fecha_revision_por_defecto
 from apps.vehiculos.models import Linea, Marca, Moto
 
 if TYPE_CHECKING:
@@ -128,12 +128,15 @@ def conv_revision(f: list[Valor], r: Resultado) -> Revision:
         raise FilaInvalidaError("certificado vacío")
     if f[11] is None:
         r.contar("estado vacío → VENCIDO")
+    fecha_certificado = n.fecha(f[4])
+    fecha_registro = n.fecha_hora(f[12])
     return Revision(
         soat=n.texto(f[0]),
         certificado=certificado,
         fecha_soat=n.fecha(f[2]),
         fecha_venc_soat=n.fecha(f[3]),
-        fecha_certificado=n.fecha(f[4]),
+        fecha_certificado=fecha_certificado,
+        fecha_revision=fecha_revision_por_defecto(fecha_certificado, fecha_registro),
         fecha_venc_certificado=n.fecha(f[5]),
         moto_id=n.placa(f[6]),
         nro_autodeclaracion_runt=n.texto(f[7]),
@@ -141,7 +144,7 @@ def conv_revision(f: list[Valor], r: Resultado) -> Revision:
         nro_certificado_runt=n.texto(f[9]),
         fecha_registro_runt=n.fecha(f[10]),
         estado=n.estado_documento(f[11]),
-        fecha_registro=n.fecha_hora(f[12]),
+        fecha_registro=fecha_registro,
         usuario=n.texto(f[13]),
     )
 

@@ -2,7 +2,8 @@
 
 Las tablas de llamadas son una bitácora de lo ya llamado (casi todo «realizada»), así que la lista de
 a quién llamar no puede salir de ellas: sale de las RTM y SOAT que vencen en el rango. Por cada placa
-se toma su documento más reciente (sin anulados/duplicados); si la moto ya renovó, su vencimiento
+se toma su documento más reciente (sin anulados/duplicados, y de la RTM solo las aprobadas: una rechazada
+no tiene vencimiento ni genera llamada); si la moto ya renovó, su vencimiento
 nuevo queda fuera del rango y no se le llama. Se excluye lo que ya tiene una llamada «realizada» para
 esa placa y fecha, y solo se incluyen titulares habilitados que autorizan el canal. Los intentos sin
 éxito se muestran con su llamada, al final de la lista.
@@ -12,7 +13,7 @@ sola llamada al cliente, y al registrarla «realizada» en un canal queda tambi�
 (ver `apps.llamadas.conjuntas`).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
@@ -36,9 +37,17 @@ class Canal:
     consentimiento: str
     nombre: str
     motivo: str
+    condicion: Q = field(default_factory=Q)  # qué documentos cuentan para llamar (la RTM rechazada no)
+
+    def documentos(self) -> QuerySet[Any]:
+        """Documentos del canal que cuentan para llamar: sin anulados ni duplicados y que cumplan la condición."""
+        documentos: QuerySet[Any] = self.documento.objects.exclude(estado__in=ESTADOS_MANUALES)
+        return documentos.filter(self.condicion)
 
 
-RTM = Canal(Revision, "id", "fecha_venc_certificado", LlamadaRtm, "contactar_rtm", "RTM", "rtmyg")
+RTM = Canal(
+    Revision, "id", "fecha_venc_certificado", LlamadaRtm, "contactar_rtm", "RTM", "rtmyg", Q(resultado="APROBADA")
+)
 SOAT = Canal(Soat, "soat", "fecha_venc_soat", LlamadaSoat, "contactar_soat", "SOAT", "soat")
 
 
@@ -48,8 +57,7 @@ def otro_canal(canal: Canal) -> Canal:
 
 def vence_el_mismo_dia(canal: Canal, moto: Any, fecha: Any) -> QuerySet[Any]:
     """Documentos vigentes (sin anulados ni duplicados) del canal para esa placa que vencen en esa fecha."""
-    vigentes = canal.documento.objects.exclude(estado__in=ESTADOS_MANUALES)
-    return vigentes.filter(moto_id=moto, **{canal.vencimiento: fecha})
+    return canal.documentos().filter(moto_id=moto, **{canal.vencimiento: fecha})
 
 
 def rango(parametros: Any) -> tuple[date, date]:
@@ -74,12 +82,12 @@ def rango(parametros: Any) -> tuple[date, date]:
 
 def por_llamar(canal: Canal, desde: date, hasta: date) -> QuerySet[Any]:
     venc, clave = canal.vencimiento, canal.clave
-    vigentes = canal.documento.objects.exclude(estado__in=ESTADOS_MANUALES)
+    vigentes: Any = canal.documentos()
     posterior = vigentes.filter(moto_id=OuterRef("moto_id")).filter(
         Q(**{f"{venc}__gt": OuterRef(venc)}) | Q(**{venc: OuterRef(venc), f"{clave}__gt": OuterRef(clave)})
     )
     llamadas = canal.llamada.objects.filter(moto_id=OuterRef("moto_id"), fecha=OuterRef(venc))
-    return (
+    pendientes: QuerySet[Any] = (
         vigentes.filter(
             **{f"{venc}__range": (desde, hasta), "moto__contacto__estado": "habilitado"},
             **{f"moto__contacto__{canal.consentimiento}": True},
@@ -103,6 +111,7 @@ def por_llamar(canal: Canal, desde: date, hasta: date) -> QuerySet[Any]:
         )
         .order_by("_intentada", venc, "moto_id")
     )
+    return pendientes
 
 
 class PorLlamarSerializer(serializers.Serializer):  # type: ignore[type-arg]

@@ -15,11 +15,19 @@ from apps.comun.serializers import FechasSegurasMixin, SerializerEstricto
 from apps.contactos.models import Contacto
 from apps.contactos.sarlaft import campos_faltantes
 from apps.contactos.serializers import ContactoEscrituraSerializer
-from apps.revisiones.models import Revision, Soat
+from apps.revisiones.models import RESULTADOS, Revision, Soat
 from apps.vehiculos.models import Moto
 from apps.vehiculos.serializers import normalizar_placa
 
 ESTADOS_EDITABLES = ["VIGENTE", "DUPLICADO", "ANULADO"]
+CAMPOS_RUNT = ("nro_autodeclaracion_runt", "nro_solicitud_runt", "nro_certificado_runt")
+CAMPOS_APROBACION = (
+    "certificado",
+    "fecha_certificado",
+    "fecha_venc_certificado",
+    *CAMPOS_RUNT,
+    "fecha_registro_runt",
+)
 
 
 def _propietario(campo: str) -> serializers.CharField:
@@ -49,6 +57,8 @@ class RevisionSerializer(FechasSegurasMixin, serializers.ModelSerializer):  # ty
             "presentante_nip",
             "presentante_nombre",
             "persona_sarlaft_nip",
+            "resultado",
+            "fecha_revision",
             "soat",
             "fecha_soat",
             "fecha_venc_soat",
@@ -70,8 +80,14 @@ class RevisionSerializer(FechasSegurasMixin, serializers.ModelSerializer):  # ty
         read_only_fields = fields
 
 
+def normalizar_certificado(valor: str | None) -> str | None:
+    """Mayúsculas y sin espacios en los extremos; un certificado vacío es `None`."""
+    return (valor or "").strip().upper() or None
+
+
 class RevisionEscrituraSerializer(SerializerEstricto):
-    certificado = serializers.CharField(max_length=45)
+    certificado = serializers.CharField(max_length=45, required=False, allow_null=True, allow_blank=True)
+    resultado = serializers.ChoiceField(choices=RESULTADOS, required=False)
     placa = serializers.CharField(max_length=10, write_only=True)
     estado = serializers.ChoiceField(choices=[(e, e) for e in ESTADOS_EDITABLES], default="VIGENTE")
     presentante_diferente = serializers.BooleanField(
@@ -85,6 +101,8 @@ class RevisionEscrituraSerializer(SerializerEstricto):
         model = Revision
         fields = [
             "certificado",
+            "resultado",
+            "fecha_revision",
             "placa",
             "soat",
             "fecha_soat",
@@ -100,16 +118,8 @@ class RevisionEscrituraSerializer(SerializerEstricto):
             "presentante",
         ]
 
-    def validate_certificado(self, valor: str) -> str:
-        limpio = valor.strip().upper()
-        if not limpio:
-            raise serializers.ValidationError("El número de certificado es obligatorio.")
-        repetido = Revision.objects.filter(certificado=limpio)
-        if self.instance is not None:
-            repetido = repetido.exclude(pk=self.instance.pk)
-        if repetido.exists():
-            raise Conflicto("Ya existe una revisión con ese certificado.")
-        return limpio
+    def validate_certificado(self, valor: str | None) -> str | None:
+        return normalizar_certificado(valor)
 
     def validate_placa(self, valor: str) -> str:
         limpio = normalizar_placa(valor)
@@ -123,8 +133,15 @@ class RevisionEscrituraSerializer(SerializerEstricto):
         diferente = datos.pop("presentante_diferente", False)
         bruto = datos.pop("presentante", None)
         self._presentante: ContactoEscrituraSerializer | None = None
+        resultado = datos.get("resultado") or getattr(self.instance, "resultado", "APROBADA")
+        if resultado == "APROBADA":
+            self._rechazar_certificado_repetido(datos.get("certificado"))
         if self.instance is None:
             self._validar_sarlaft(datos["moto_id"], diferente, bruto)
+        if resultado == "RECHAZADA":
+            self._validar_rechazada(datos)
+            return datos
+        self._validar_aprobada(datos)
         # Las fechas insalvables guardadas cuentan como vacías (el cliente nunca las vio).
         inicio = datos.get("fecha_certificado") or fecha_segura(getattr(self.instance, "fecha_certificado", None))
         vence = datos.get("fecha_venc_certificado") or fecha_segura(
@@ -137,6 +154,65 @@ class RevisionEscrituraSerializer(SerializerEstricto):
                 {"fecha_venc_certificado": ["El vencimiento debe ser posterior a la fecha del certificado."]}
             )
         return datos
+
+    def _rechazar_certificado_repetido(self, certificado: str | None) -> None:
+        """Un certificado ya usado por otra RTM es un conflicto (409), antes que cualquier otra validación."""
+        if not certificado or certificado == getattr(self.instance, "certificado", None):
+            return
+        repetido = Revision.objects.filter(certificado=certificado)
+        if self.instance is not None:
+            repetido = repetido.exclude(pk=self.instance.pk)
+        if repetido.exists():
+            raise Conflicto("Ya existe una revisión con ese certificado.")
+
+    def _validar_rechazada(self, datos: dict[str, Any]) -> None:
+        """La rechazada no lleva certificado, fechas del certificado ni RUNT; sí la fecha de la revisión."""
+        sobran = {
+            campo: ["Una revisión rechazada no lleva este dato."]
+            for campo in CAMPOS_APROBACION
+            if datos.get(campo) not in (None, "")
+        }
+        if sobran:
+            raise serializers.ValidationError(sobran)
+        for campo in CAMPOS_APROBACION:
+            datos[campo] = "" if campo in CAMPOS_RUNT else None
+        fecha = datos["fecha_revision"] if "fecha_revision" in datos else getattr(self.instance, "fecha_revision", None)
+        if fecha is None:
+            raise serializers.ValidationError({"fecha_revision": ["Escriba la fecha de la revisión."]})
+        if fecha > timezone.localdate():
+            raise serializers.ValidationError({"fecha_revision": ["La fecha de la revisión no puede ser futura."]})
+        anterior = self.instance
+        if (
+            anterior is not None
+            and anterior.resultado == "APROBADA"
+            and (anterior.abonos.exists() or anterior.usos_abonos.exists())
+        ):
+            raise Conflicto("La revisión tiene abonos asociados: no puede quedar rechazada.")
+
+    def _validar_aprobada(self, datos: dict[str, Any]) -> None:
+        """La aprobada exige certificado y su fecha; su `fecha_revision` es la del certificado."""
+        anterior = self.instance
+        era_rechazada = anterior is not None and anterior.resultado == "RECHAZADA"
+        certificado = datos["certificado"] if "certificado" in datos else getattr(anterior, "certificado", None)
+        inicio = datos.get("fecha_certificado") or fecha_segura(getattr(anterior, "fecha_certificado", None))
+        exige = anterior is None or "certificado" in datos or era_rechazada
+        errores: dict[str, list[str]] = {}
+        if exige and not certificado:
+            errores["certificado"] = ["El número de certificado es obligatorio."]
+        if exige and inicio is None:
+            errores["fecha_certificado"] = ["Escriba la fecha del certificado."]
+        if errores:
+            raise serializers.ValidationError(errores)
+        revision = datos.get("fecha_revision")
+        if revision is not None and revision != inicio:
+            raise serializers.ValidationError(
+                {"fecha_revision": ["En una revisión aprobada es la fecha del certificado."]}
+            )
+        cambia_fecha = "fecha_certificado" in datos and datos["fecha_certificado"] != getattr(
+            anterior, "fecha_certificado", None
+        )
+        if inicio is not None and (anterior is None or era_rechazada or cambia_fecha):
+            datos["fecha_revision"] = inicio
 
     def _validar_sarlaft(self, placa: str, diferente: bool, bruto: dict[str, Any] | None) -> None:
         """El SARLAFT se toma a quien trae la moto: el presentante (si se marcó) o el propietario."""
