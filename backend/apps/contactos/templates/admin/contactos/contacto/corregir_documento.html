@@ -1,0 +1,37 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Inicio</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+  &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; <a href="{% url opts|admin_urlname:'change' original.pk|admin_urlquote %}">{{ original }}</a>
+  &rsaquo; Corregir documento
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <p>
+    Cédula actual: <strong>{{ original.nip }}</strong> ({{ original.nombre }}).
+    Las motos, RTM, abonos y llamadas del cliente pasan a la cédula nueva. Si ya existe otro cliente con esa cédula, no se cambia nada.
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <fieldset class="module aligned">
+      <div class="form-row{% if form.nip_nuevo.errors %} errors{% endif %}">
+        {{ form.nip_nuevo.errors }}
+        {{ form.nip_nuevo.label_tag }}
+        {{ form.nip_nuevo }}
+        <div class="help">{{ form.nip_nuevo.help_text }}</div>
+      </div>
+    </fieldset>
+    <div class="submit-row">
+      <input type="submit" value="Corregir documento" class="default">
+      <a href="{% url opts|admin_urlname:'change' original.pk|admin_urlquote %}" class="closelink">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -15,6 +15,17 @@ from apps.contactos.sarlaft import CAMPOS_SARLAFT, campos_faltantes, errores_sar
 CAMPOS_SIN_SARLAFT = {"contactar_cumpleanos", "contactar_soat", "contactar_rtm", "observaciones"}
 
 PATRON_CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+PATRON_NIP = re.compile(r"[0-9A-Z-]{3,30}")
+MENSAJE_NIP = "Use solo números, letras y guiones (3 a 30)."
+
+
+def normalizar_nip(valor: str) -> str:
+    """Quita los espacios y pasa a mayúsculas."""
+    return re.sub(r"\s+", "", valor).upper()
+
+
+def nip_valido(limpio: str) -> bool:
+    return PATRON_NIP.fullmatch(limpio) is not None
 
 
 class ContactoSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
@@ -76,9 +87,9 @@ class ContactoEscrituraSerializer(SerializerEstricto):
         extra_kwargs: dict[str, dict[str, Any]] = {"nip": {"validators": []}}
 
     def validate_nip(self, valor: str) -> str:
-        limpio = re.sub(r"\s+", "", valor).upper()
-        if not re.fullmatch(r"[0-9A-Z-]{3,30}", limpio):
-            raise serializers.ValidationError("Use solo números, letras y guiones (3 a 30).")
+        limpio = normalizar_nip(valor)
+        if not nip_valido(limpio):
+            raise serializers.ValidationError(MENSAJE_NIP)
         if self.instance is not None and limpio != self.instance.nip:
             raise serializers.ValidationError("El documento no se puede cambiar.")
         if self.instance is None and Contacto.objects.filter(nip=limpio).exists():
