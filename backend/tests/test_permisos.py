@@ -64,6 +64,14 @@ def test_matriz_roles(api: ClienteApi, grupos: None, recurso: str, rol: str) -> 
         assert estado_crear == 403
 
 
+def test_usuario_edita_observaciones_y_rol_de_solo_lectura_no(api: ClienteApi, grupos: None, contacto: Any) -> None:
+    api.force_authenticate(crear_usuario("800001", "usuario"))
+    respuesta = api.patch(f"/api/v1/contactos/{contacto.nip}", {"observaciones": "Llamar en la tarde"})
+    assert respuesta.status_code == 200, respuesta.json()
+    api.force_authenticate(crear_usuario("800002", "ingeniero"))
+    assert api.patch(f"/api/v1/contactos/{contacto.nip}", {"observaciones": "x"}).status_code == 403
+
+
 def test_solo_admin_tiene_staff(grupos: None) -> None:
     admin = crear_usuario("700001", "administrador")
     otro = crear_usuario("700002", "usuario")
