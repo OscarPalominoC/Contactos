@@ -226,14 +226,12 @@ describe("Ficha del contacto: agregar moto, RTM y SOAT", () => {
     expect(cuerpo(api.post)).toMatchObject({ placa: "NEW12A", nip_contacto: CONTACTO.nip, tipo_vehiculo: "motocicleta", cilindraje: 150 });
   });
 
-  it("agregar RTM: se elige la moto en un desplegable y se ven los datos del propietario", async () => {
+  it("agregar RTM desde la fila de la moto: la placa llega fija y se ven los datos del propietario", async () => {
     api.post.mockResolvedValueOnce({ data: REVISION });
     rutaFicha(CONTACTO.nip);
-    await userEvent.click(await screen.findByRole("button", { name: "Agregar RTM" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Agregar RTM a la moto XYZ98E" }));
     const dialogo = screen.getByRole("dialog", { name: "Registrar revisión RTM" });
-    const moto = within(dialogo).getByLabelText(/^Moto/);
-    expect(within(moto).getAllByRole("option").map((o) => o.textContent)).toEqual(["ABC12D · HONDA XR 190L", "XYZ98E · YAMAHA NMAX"]);
-    await userEvent.selectOptions(moto, "XYZ98E");
+    expect(within(dialogo).queryByRole("combobox", { name: /^Moto/ })).not.toBeInTheDocument();
     const propietario = await within(dialogo).findByRole("group", { name: "Propietario" });
     expect(propietario).toHaveTextContent(CONTACTO.nombre);
     expect(within(dialogo).getByRole("checkbox", { name: /persona diferente al propietario/ })).not.toBeChecked();
@@ -249,7 +247,7 @@ describe("Ficha del contacto: agregar moto, RTM y SOAT", () => {
   it("si la moto la trae otra persona se piden sus datos SARLAFT y se envían como presentante", async () => {
     api.post.mockResolvedValueOnce({ data: REVISION });
     rutaFicha(CONTACTO.nip);
-    await userEvent.click(await screen.findByRole("button", { name: "Agregar RTM" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Agregar RTM a la moto ABC12D" }));
     const dialogo = screen.getByRole("dialog", { name: "Registrar revisión RTM" });
     await userEvent.type(within(dialogo).getByLabelText(/Número de certificado/), "RTM-2");
     await userEvent.click(within(dialogo).getByRole("checkbox", { name: /persona diferente al propietario/ }));
@@ -277,7 +275,7 @@ describe("Ficha del contacto: agregar moto, RTM y SOAT", () => {
       "/motos/ABC12D": MOTO,
     });
     rutaFicha(CONTACTO.nip);
-    await userEvent.click(await screen.findByRole("button", { name: "Agregar RTM" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Agregar RTM a la moto ABC12D" }));
     const dialogo = screen.getByRole("dialog", { name: "Registrar revisión RTM" });
     await userEvent.click(within(dialogo).getByRole("checkbox", { name: /persona diferente al propietario/ }));
     const presentante = within(dialogo).getByRole("group", { name: "Datos SARLAFT de quien trae la moto" });
@@ -299,7 +297,7 @@ describe("Ficha del contacto: agregar moto, RTM y SOAT", () => {
       }),
     );
     rutaFicha(CONTACTO.nip);
-    await userEvent.click(await screen.findByRole("button", { name: "Agregar RTM" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Agregar RTM a la moto ABC12D" }));
     const dialogo = screen.getByRole("dialog", { name: "Registrar revisión RTM" });
     await userEvent.type(within(dialogo).getByLabelText(/Número de certificado/), "RTM-3");
     await userEvent.click(within(dialogo).getByRole("checkbox", { name: /persona diferente al propietario/ }));
@@ -310,12 +308,11 @@ describe("Ficha del contacto: agregar moto, RTM y SOAT", () => {
     expect(await within(presentante).findByText("Nombre rechazado por el servidor.")).toBeInTheDocument();
   });
 
-  it("agregar SOAT: se elige la moto y se envía su placa", async () => {
+  it("agregar SOAT desde la fila de la moto: se envía su placa", async () => {
     api.post.mockResolvedValueOnce({ data: SOAT });
     rutaFicha(CONTACTO.nip);
-    await userEvent.click(await screen.findByRole("button", { name: "Agregar SOAT" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Agregar SOAT a la moto XYZ98E" }));
     const dialogo = screen.getByRole("dialog", { name: "Registrar SOAT" });
-    await userEvent.selectOptions(within(dialogo).getByLabelText(/^Moto/), "XYZ98E");
     await userEvent.type(within(dialogo).getByLabelText(/Número de póliza/), "999");
     await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledOnce());
@@ -323,12 +320,11 @@ describe("Ficha del contacto: agregar moto, RTM y SOAT", () => {
     expect(cuerpo(api.post)).toMatchObject({ numero: "999", aseguradora: "MUNDIAL", placa: "XYZ98E" });
   });
 
-  it("sin motos, RTM y SOAT quedan deshabilitados", async () => {
+  it("RTM y SOAT ya no están en el encabezado: se agregan desde cada moto", async () => {
     responderGet({ [`/contactos/${CONTACTO.nip}/ficha`]: ficha(CONTACTO, []) });
     rutaFicha(CONTACTO.nip);
-    expect(await screen.findByRole("button", { name: "Agregar RTM" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Agregar SOAT" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Agregar moto" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Agregar moto" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^Agregar (RTM|SOAT)/ })).not.toBeInTheDocument();
   });
 });
 
@@ -343,7 +339,7 @@ describe("RTM de una moto cuyo propietario no tiene el SARLAFT completo", () => 
     });
     rutaFicha(CONTACTO_LEGADO.nip);
     await userEvent.click(within(await screen.findByRole("dialog", { name: "Actualización SARLAFT pendiente" })).getByRole("button", { name: "Más tarde" }));
-    await userEvent.click(screen.getByRole("button", { name: "Agregar RTM" }));
+    await userEvent.click(screen.getByRole("button", { name: "Agregar RTM a la moto ABC12D" }));
     const dialogo = screen.getByRole("dialog", { name: "Registrar revisión RTM" });
     expect(await within(dialogo).findByText(/El propietario tiene el SARLAFT incompleto/)).toBeInTheDocument();
     await userEvent.click(within(dialogo).getByRole("button", { name: "Actualizar datos del propietario" }));
@@ -358,7 +354,7 @@ describe("RTM de una moto cuyo propietario no tiene el SARLAFT completo", () => 
       "/motos/ABC12D": MOTO,
     });
     rutaFicha(CONTACTO.nip);
-    await userEvent.click(await screen.findByRole("button", { name: "Agregar RTM" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Agregar RTM a la moto ABC12D" }));
     const dialogo = screen.getByRole("dialog", { name: "Registrar revisión RTM" });
     expect(await within(dialogo).findByRole("group", { name: "Propietario" })).toHaveTextContent(CONTACTO.nombre);
     expect(within(dialogo).queryByText(/El propietario tiene el SARLAFT incompleto/)).not.toBeInTheDocument();

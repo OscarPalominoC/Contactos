@@ -62,8 +62,8 @@ export function PaginaFichaContacto() {
   const { puede } = useSesion();
   const [editando, setEditando] = useState(false);
   const [nuevaMoto, setNuevaMoto] = useState(false);
-  const [nuevaRtm, setNuevaRtm] = useState(false);
-  const [nuevoSoat, setNuevoSoat] = useState(false);
+  const [rtmDe, setRtmDe] = useState<string | null>(null);
+  const [soatDe, setSoatDe] = useState<string | null>(null);
   const [nuevoAbono, setNuevoAbono] = useState(false);
   const [editandoMoto, setEditandoMoto] = useState<Moto | undefined>();
   const [desasociando, setDesasociando] = useState<{ placa: string; propietario: string } | null>(null);
@@ -102,28 +102,6 @@ export function PaginaFichaContacto() {
             {puede("vehiculos.add_moto") && (
               <Boton variante="secundario" onClick={() => setNuevaMoto(true)} icono={<Bike aria-hidden="true" size={18} />}>
                 Agregar moto
-              </Boton>
-            )}
-            {puede("revisiones.add_revision") && (
-              <Boton
-                variante="secundario"
-                onClick={() => setNuevaRtm(true)}
-                disabled={sinMotos}
-                title={sinMotos ? "Primero agregue una moto." : undefined}
-                icono={<ClipboardCheck aria-hidden="true" size={18} />}
-              >
-                Agregar RTM
-              </Boton>
-            )}
-            {puede("revisiones.add_soat") && (
-              <Boton
-                variante="secundario"
-                onClick={() => setNuevoSoat(true)}
-                disabled={sinMotos}
-                title={sinMotos ? "Primero agregue una moto." : undefined}
-                icono={<ShieldCheck aria-hidden="true" size={18} />}
-              >
-                Agregar SOAT
               </Boton>
             )}
             {puede("abonos.add_abono") && (
@@ -191,6 +169,26 @@ export function PaginaFichaContacto() {
               m.modelo || "—",
               puede("vehiculos.change_moto") ? (
                 <div key="a" className="flex flex-wrap gap-1">
+                  {puede("revisiones.add_revision") && (
+                    <Boton
+                      variante="texto"
+                      onClick={() => setRtmDe(m.placa)}
+                      aria-label={`Agregar RTM a la moto ${m.placa}`}
+                      icono={<ClipboardCheck aria-hidden="true" size={18} />}
+                    >
+                      RTM
+                    </Boton>
+                  )}
+                  {puede("revisiones.add_soat") && (
+                    <Boton
+                      variante="texto"
+                      onClick={() => setSoatDe(m.placa)}
+                      aria-label={`Agregar SOAT a la moto ${m.placa}`}
+                      icono={<ShieldCheck aria-hidden="true" size={18} />}
+                    >
+                      SOAT
+                    </Boton>
+                  )}
                   <Boton variante="texto" onClick={() => setEditandoMoto(m)} aria-label={`Editar moto ${m.placa}`} icono={<Pencil aria-hidden="true" size={18} />}>
                     Editar
                   </Boton>
@@ -320,8 +318,8 @@ export function PaginaFichaContacto() {
         cliente={{ nip: contacto.nip, nombre: contacto.nombre, celular: contacto.celular }}
         alCerrar={() => setNuevaMoto(false)}
       />
-      <FormularioRevision revision={nuevaRtm ? null : undefined} motos={ficha.motos} alCerrar={() => setNuevaRtm(false)} />
-      <FormularioSoat soat={nuevoSoat ? null : undefined} motos={ficha.motos} alCerrar={() => setNuevoSoat(false)} />
+      <FormularioRevision revision={rtmDe ? null : undefined} placaFija={rtmDe ?? undefined} alCerrar={() => setRtmDe(null)} />
+      <FormularioSoat soat={soatDe ? null : undefined} placaFija={soatDe ?? undefined} alCerrar={() => setSoatDe(null)} />
       <FormularioAbono abierto={nuevoAbono} cliente={contacto} motos={ficha.motos} alCerrar={() => setNuevoAbono(false)} />
       <FormularioMotoDialogo moto={editandoMoto} alCerrar={() => setEditandoMoto(undefined)} />
       <DialogoDesasociar moto={desasociando} alCerrar={() => setDesasociando(null)} />

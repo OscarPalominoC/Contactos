@@ -11,7 +11,7 @@ from rest_framework.request import Request
 
 from apps.comun.vistas import auditar
 from apps.llamadas.models import LlamadaRtm, LlamadaSoat
-from apps.llamadas.por_llamar import Canal, otro_canal, vence_el_mismo_dia
+from apps.llamadas.por_llamar import Canal, hay_vencimiento, otro_canal
 from apps.llamadas.serializers import agregar_intento
 
 
@@ -19,7 +19,7 @@ def registrar_conjunta(request: Request, canal: Canal, llamada: LlamadaRtm | Lla
     if llamada.estado != "realizada":
         return
     otro = otro_canal(canal)
-    if not vence_el_mismo_dia(otro, llamada.moto_id, llamada.fecha).exists():
+    if not hay_vencimiento(otro, llamada.moto_id, llamada.fecha):
         return
     nota = f"Realizada junto con la llamada de {canal.nombre} (vencen el mismo día)."
     quien = llamada.usuario
