@@ -991,6 +991,35 @@ def test_validar_ruta_windows_rechaza_unidad_no_montada_en_contenedor(
     assert not (tmp_path / "q").exists()
 
 
+def test_unidad_configurada_desconectada_no_se_crea_y_usa_la_carpeta_por_defecto(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.comun import servicios_respaldo
+
+    raiz = tmp_path / "mnt"
+    raiz.mkdir()
+    config = tmp_path / "config_respaldo.json"
+    config.write_text(json.dumps({"ruta": r"Q:\Copias"}), encoding="utf-8")
+    monkeypatch.setattr(servicios_respaldo, "RAIZ_MONTURA_LINUX", raiz)
+    monkeypatch.setattr(servicios_respaldo, "ARCHIVO_CONFIG_RESPALDO", config)
+    monkeypatch.setattr(servicios_respaldo, "RUTA_DEFAULT_RESPALDOS", tmp_path / "respaldos")
+    monkeypatch.setattr(servicios_respaldo.os, "name", "posix")
+
+    assert servicios_respaldo.obtener_ruta_respaldo() == tmp_path / "respaldos"
+    assert not (raiz / "q").exists()
+
+
+@pytest.mark.parametrize("ruta_red", [r"\\servidor\copias", "//servidor/copias"])
+def test_validar_ruta_de_red_se_rechaza_en_contenedor(ruta_red: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps.comun import servicios_respaldo
+
+    monkeypatch.setattr(servicios_respaldo.os, "name", "posix")
+    valida, mensaje, ruta = validar_ruta_servidor(ruta_red, crear_si_no_existe=False)
+    assert valida is False
+    assert ruta is None
+    assert "red" in mensaje
+
+
 def test_obtener_unidades_disponibles_incluye_unidad_g_si_existe(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
