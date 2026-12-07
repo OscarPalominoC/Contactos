@@ -162,6 +162,17 @@ def resolver_ruta_sistema(ruta_str: str) -> Path:
     return Path(limpio)
 
 
+def _unidad_no_montada(ruta_str: str) -> str | None:
+    """Letra de la unidad Windows que el contenedor no ve (desconectada o inexistente), o None."""
+    unidad = None if os.name == "nt" else _parsear_unidad_windows((ruta_str or "").strip())
+    if not unidad:
+        return None
+    letra, _, es_f_check = unidad
+    if es_f_check or (RAIZ_MONTURA_LINUX / letra).exists():
+        return None
+    return letra.upper()
+
+
 def obtener_ruta_configurada_display() -> str:
     """Obtiene la ruta configurada en su formato legible para el cliente."""
     if ARCHIVO_CONFIG_RESPALDO.exists():
@@ -181,7 +192,8 @@ def obtener_ruta_respaldo() -> Path:
         try:
             datos = json.loads(ARCHIVO_CONFIG_RESPALDO.read_text(encoding="utf-8"))
             ruta_str = datos.get("ruta")
-            if ruta_str:
+            # Sin la unidad no se crea nada: la carpeta quedaría fuera del disco de Windows.
+            if ruta_str and not _unidad_no_montada(ruta_str):
                 ruta = resolver_ruta_sistema(ruta_str)
                 if not ruta.exists():
                     try:
@@ -206,19 +218,18 @@ def validar_ruta_servidor(ruta_str: str, crear_si_no_existe: bool = True) -> tup
     if not es_ruta_absoluta(limpio):
         return False, "La ruta debe ser absoluta (por ejemplo: F:\\Check\\respaldos).", None
 
+    if os.name != "nt" and limpio.startswith(("\\\\", "//")):
+        return False, "Las rutas de red no se pueden usar: elija una carpeta de un disco del servidor.", None
+
     try:
-        if os.name != "nt":
-            unidad = _parsear_unidad_windows(limpio)
-            if unidad:
-                letra, _, es_f_check = unidad
-                ruta_mnt = RAIZ_MONTURA_LINUX / letra
-                if not es_f_check and not ruta_mnt.exists():
-                    return (
-                        False,
-                        f"La unidad {letra.upper()}:\\ no está montada en el contenedor Docker ({ruta_mnt}). "
-                        "Configure RESPALDOS_ORIGEN y RESPALDOS_DESTINO en .env y recree el contenedor.",
-                        None,
-                    )
+        letra = _unidad_no_montada(limpio)
+        if letra:
+            return (
+                False,
+                f"La unidad {letra}:\\ no está montada en el contenedor Docker. Verifique que esté conectada al "
+                "servidor y recree el contenedor: docker compose up -d --force-recreate backend",
+                None,
+            )
 
         ruta = resolver_ruta_sistema(limpio)
 
