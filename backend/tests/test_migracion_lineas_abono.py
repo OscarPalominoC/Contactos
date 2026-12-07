@@ -7,8 +7,9 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
-ANTES = [("abonos", "0005_lineas_y_saldo_cliente"), ("contactos", "0005_permiso_exportar_sarlaft")]
-DESPUES = [("abonos", "0006_una_linea_por_abono"), ("contactos", "0006_contacto_observaciones")]
+VEHICULOS = ("vehiculos", "0005_moto_observacion_y_tipos")
+ANTES = [("abonos", "0005_lineas_y_saldo_cliente"), ("contactos", "0005_permiso_exportar_sarlaft"), VEHICULOS]
+DESPUES = [("abonos", "0006_una_linea_por_abono"), ("contactos", "0006_contacto_observaciones"), VEHICULOS]
 
 
 @pytest.mark.django_db(transaction=True)

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { z } from "zod";
 
-import { CampoSeleccion, CampoTexto } from "../../components/ui/Campos";
+import { CampoAreaTexto, CampoSeleccion, CampoTexto } from "../../components/ui/Campos";
 import { Detalles } from "../../components/ui/Pagina";
 import { lineaSchema, marcaSchema, motoSchema, type Moto } from "../../services/esquemas";
 import { obtenerLista, parametrosLista } from "../../services/recursos";
@@ -25,7 +25,8 @@ export const formularioMotoSchema = z.object({
   cilindraje: z
     .string()
     .trim()
-    .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 2000), "El cilindraje debe estar entre 1 y 2000 c.c."),
+    .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 20000), "El cilindraje debe estar entre 1 y 20000 c.c."),
+  observacion: z.string().trim().max(500, "La observación admite máximo 500 caracteres."),
   nip_contacto: z.string().trim().min(3, "Escriba el documento del propietario."),
   fecha_venc_soat: fechaOpcional,
   fecha_venc_rtmg: fechaOpcional,
@@ -40,6 +41,7 @@ const VACIO: Valores = {
   linea: "",
   modelo: "",
   cilindraje: "",
+  observacion: "",
   nip_contacto: "",
   fecha_venc_soat: "",
   fecha_venc_rtmg: "",
@@ -52,6 +54,11 @@ export const TIPOS_VEHICULO = [
   { valor: "ciclomotor", texto: "Ciclomotor" },
   { valor: "mototriciclo", texto: "Mototriciclo" },
   { valor: "automovil", texto: "Automóvil" },
+  { valor: "camioneta", texto: "Camioneta" },
+  { valor: "bus", texto: "Bus" },
+  { valor: "microbus", texto: "Microbús" },
+  { valor: "buseta", texto: "Buseta" },
+  { valor: "tractocamion", texto: "Tractocamión" },
 ];
 
 /** Cliente al que se le agrega la moto desde su ficha: sus datos se muestran, no se editan. */
@@ -124,6 +131,7 @@ export function FormularioMotoDialogo({
             linea: moto.linea,
             modelo: moto.modelo,
             cilindraje: moto.cilindraje == null ? "" : String(moto.cilindraje),
+            observacion: moto.observacion,
             nip_contacto: moto.nip_contacto ?? "",
             fecha_venc_soat: moto.fecha_venc_soat ?? "",
             fecha_venc_rtmg: moto.fecha_venc_rtmg ?? "",
@@ -141,6 +149,7 @@ export function FormularioMotoDialogo({
       linea: datos.linea,
       modelo: datos.modelo,
       cilindraje: datos.cilindraje === "" ? null : Number(datos.cilindraje),
+      observacion: datos.observacion,
       nip_contacto: datos.nip_contacto,
       fecha_venc_soat: nulo(datos.fecha_venc_soat),
       fecha_venc_rtmg: nulo(datos.fecha_venc_rtmg),
@@ -251,6 +260,16 @@ export function FormularioMotoDialogo({
           onChange={cambiar("fecha_venc_rtmg")}
           error={errores.fecha_venc_rtmg}
         />
+        <div className="col-span-full">
+          <CampoAreaTexto
+            etiqueta="Observación"
+            value={valores.observacion}
+            onChange={cambiar("observacion")}
+            error={errores.observacion}
+            maxLength={500}
+            ayuda={`${valores.observacion.length} de 500 caracteres.`}
+          />
+        </div>
       </div>
     </DialogoFormulario>
   );

@@ -96,6 +96,7 @@ def _corregir_placa(documento: Revision | Soat, placa_nueva: str, request: Reque
                 linea=moto_vieja.linea,
                 tipo_vehiculo=moto_vieja.tipo_vehiculo,
                 cilindraje=moto_vieja.cilindraje,
+                observacion=moto_vieja.observacion,
                 contacto_id=moto_vieja.contacto_id,
                 creado_en=ahora,
                 creado_por=quien,

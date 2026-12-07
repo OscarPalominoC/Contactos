@@ -107,6 +107,7 @@ class TestCorregirPlacaRtm:
     ) -> None:
         moto.cilindraje = 190
         moto.tipo_vehiculo = "motocicleta"
+        moto.observacion = "Sin espejo"
         moto.save()
         otra = _otra_revision(moto)
         respuesta = api_usuario.post(_rutas(revision), {"placa": "QWE45F"})
@@ -120,6 +121,7 @@ class TestCorregirPlacaRtm:
             "motocicleta",
             190,
         )
+        assert nueva.observacion == "Sin espejo"
         revision.refresh_from_db()
         otra.refresh_from_db()
         assert revision.moto_id == "QWE45F"
