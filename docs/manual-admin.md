@@ -26,7 +26,7 @@ zona_horaria: America/Bogota
 |---|---|---|---|---|
 | Contactos | CRUD | Ver | Ver | Ver, crear y editar |
 | Motos | CRUD y desasociar | Ver, editar y desasociar | Ver | Ver, crear, editar y desasociar |
-| Marcas y líneas | CRUD | CRUD | Ver | Ver |
+| Marcas y líneas | CRUD | CRUD | Ver y agregar líneas | Ver y agregar líneas |
 | Revisiones RTM | CRUD y anular | Ver, crear, editar y anular | Ver, crear, editar y anular | Ver, crear, editar y anular |
 | SOAT | CRUD y anular | Ver, editar y anular | Ver, editar y anular | Ver, crear, editar y anular |
 | Llamadas | CRUD | Ver | Ver | Ver, crear y editar |
