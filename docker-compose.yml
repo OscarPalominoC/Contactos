@@ -63,10 +63,11 @@ services:
       - check_backend_keys:/app/backend/keys
       - check_backend_logs:/app/logs
       - check_static:/app/backend/staticfiles
-      # Carpeta de respaldos. Por defecto, ./respaldos del proyecto (así sobrevive a recrear el contenedor).
-      # Para guardarlos en otra unidad, en .env: RESPALDOS_ORIGEN=D:/ y RESPALDOS_DESTINO=/mnt/d; en la app se
-      # usa entonces una ruta como D:\Respaldos. Después: docker compose up -d backend
-      - ${RESPALDOS_ORIGEN:-./respaldos}:${RESPALDOS_DESTINO:-/app/respaldos}
+      # Carpeta de respaldos por defecto y configuración de la ruta elegida (sobreviven a recrear el contenedor)
+      - ./respaldos:/app/respaldos
+      # Todas las unidades de Windows (Docker Desktop con WSL 2) en /mnt/<letra>: en la app se puede elegir
+      # cualquier carpeta, por ejemplo D:\Respaldos
+      - /run/desktop/mnt/host:/mnt
     ports:
       - "127.0.0.1:${CHECK_BACKEND_PORT:-8004}:8000"
     healthcheck:
