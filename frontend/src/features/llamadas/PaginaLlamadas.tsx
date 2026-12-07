@@ -212,6 +212,7 @@ function ListaCumpleanos({
     {
       clave: "accion",
       titulo: "Acción",
+      clase: "columna-fija",
       celda: (c) =>
         !puedeRegistrar ? (
           "—"
@@ -315,6 +316,7 @@ function ListaPorVencimiento({
     {
       clave: "acciones",
       titulo: "Acciones",
+      clase: "columna-fija",
       celda: (f) =>
         !puedeRegistrar ? (
           "—"
@@ -394,6 +396,7 @@ function Historial({
     {
       clave: "acciones",
       titulo: "Acciones",
+      clase: "columna-fija",
       celda: (l) =>
         puedeEditar ? (
           <Boton
@@ -417,6 +420,7 @@ function Historial({
     {
       clave: "acciones",
       titulo: "Acciones",
+      clase: "columna-fija",
       celda: (l) =>
         puedeEditar ? (
           <Boton
