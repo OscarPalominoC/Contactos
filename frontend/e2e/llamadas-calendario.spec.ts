@@ -93,3 +93,33 @@ test("el calendario dentro del diálogo modal se ve entero y permite elegir un d
   await expect(calendario).toBeHidden();
   await expect(campo).not.toContainText("Seleccione una fecha");
 });
+
+/** En ventanas bajas el calendario no cabe ni debajo ni encima del campo: aun así debe verse dentro de la ventana. */
+for (const alto of [620, 360]) {
+  test(`el calendario no se sale de una ventana de ${alto} px de alto`, async ({ page }) => {
+    await page.goto("login");
+    await page.getByLabel(/Usuario \(documento\)/).fill(process.env.E2E_ADMIN_NIP ?? "");
+    await page.getByLabel(/Contraseña/).fill(process.env.E2E_ADMIN_CLAVE ?? "");
+    await page.getByRole("button", { name: "Ingresar" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Tablero" })).toBeVisible();
+
+    await page.setViewportSize({ width: 1280, height: alto });
+    await page.goto("llamadas");
+    await page.getByRole("tab", { name: "RTM" }).click();
+    await page.getByRole("button", { name: /Vence desde/ }).click();
+    const calendario = page.getByRole("dialog", { name: "Calendario: Vence desde" });
+    await expect(calendario).toBeVisible();
+
+    await expect
+      .poll(() =>
+        calendario.evaluate((nodo) => {
+          const r = nodo.getBoundingClientRect();
+          return r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight && r.right <= window.innerWidth;
+        }),
+      )
+      .toBe(true);
+    // El último botón se alcanza (con desplazamiento dentro del calendario si hace falta)
+    await calendario.getByRole("button", { name: "Hoy" }).click();
+    await expect(calendario).toBeHidden();
+  });
+}

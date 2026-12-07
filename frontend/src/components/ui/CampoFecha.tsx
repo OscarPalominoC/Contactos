@@ -1,8 +1,8 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { hoyBogota, MESES } from "../../utils/formatters";
+import { PopoverCalendario } from "./PopoverCalendario";
 
 /** Fechas como 'AAAA-MM-DD' manipuladas en UTC para que la zona horaria no corra el día. */
 interface Partes {
@@ -23,9 +23,6 @@ const DIAS_SEMANA = [
   { corto: "do", largo: "domingo" },
 ] as const;
 const formatoLargo = new Intl.DateTimeFormat("es-CO", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
-
-const SEPARACION = 8;
-const MARGEN = 8;
 
 const dos = (n: number) => String(n).padStart(2, "0");
 const aIso = ({ ano, mes, dia }: Partes) => `${ano}-${dos(mes + 1)}-${dos(dia)}`;
@@ -91,8 +88,6 @@ export function CampoFecha({ etiqueta, valor, alCambiar, min, max, error, ayuda,
   const disparador = useRef<HTMLButtonElement>(null);
   const cuadricula = useRef<HTMLTableElement>(null);
   const popover = useRef<HTMLDivElement>(null);
-  const [posicion, setPosicion] = useState<{ top: number; left: number } | null>(null);
-  const [destino, setDestino] = useState<HTMLElement>(() => document.body);
   const [abierto, setAbierto] = useState(false);
   const [enfoque, setEnfoque] = useState<Partes | null>(null);
   const [debeEnfocar, setDebeEnfocar] = useState(false);
@@ -116,8 +111,6 @@ export function CampoFecha({ etiqueta, valor, alCambiar, min, max, error, ayuda,
 
   const abrir = () => {
     setEnfoque(acotar(seleccion ?? leerFechaIso(isoHoy) ?? { ano: 2026, mes: 0, dia: 1 }));
-    // Dentro de un <dialog> modal el popover debe ser su descendiente; si no, el resto de la página es inerte.
-    setDestino(disparador.current?.closest("dialog") ?? document.body);
     setAbierto(true);
     setDebeEnfocar(true);
   };
@@ -128,36 +121,6 @@ export function CampoFecha({ etiqueta, valor, alCambiar, min, max, error, ayuda,
     cuadricula.current?.querySelector<HTMLButtonElement>(`[data-fecha="${aIso(enfoque)}"]`)?.focus();
     setDebeEnfocar(false);
   }, [abierto, debeEnfocar, enfoque]);
-
-  // El popover va en la capa superior (los paneles de vidrio recortan su contenido): se ubica con
-  // coordenadas de ventana, debajo del campo o encima si abajo no cabe, y sigue al scroll y al resize.
-  useLayoutEffect(() => {
-    if (!abierto) {
-      setPosicion(null);
-      return;
-    }
-    // Capa superior del navegador: ni el recorte ni el filtro de un panel o diálogo de vidrio lo afectan.
-    const caja = popover.current;
-    caja?.showPopover?.();
-    const ubicar = () => {
-      const campo = disparador.current?.getBoundingClientRect();
-      if (!campo || !caja) return;
-      const { offsetWidth: ancho, offsetHeight: alto } = caja;
-      const debajo = campo.bottom + SEPARACION;
-      const encima = campo.top - SEPARACION - alto;
-      const cabeAbajo = debajo + alto <= window.innerHeight - MARGEN;
-      const top = cabeAbajo || encima < MARGEN ? debajo : encima;
-      const izquierda = Math.max(MARGEN, Math.min(campo.left, window.innerWidth - ancho - MARGEN));
-      setPosicion((previa) => (previa && previa.top === top && previa.left === izquierda ? previa : { top, left: izquierda }));
-    };
-    ubicar();
-    window.addEventListener("scroll", ubicar, true);
-    window.addEventListener("resize", ubicar);
-    return () => {
-      window.removeEventListener("scroll", ubicar, true);
-      window.removeEventListener("resize", ubicar);
-    };
-  }, [abierto]);
 
   // Clic fuera cierra sin robar el foco.
   useEffect(() => {
@@ -264,16 +227,8 @@ export function CampoFecha({ etiqueta, valor, alCambiar, min, max, error, ayuda,
         </p>
       )}
 
-      {abierto &&
-        createPortal(
-        <div
-          ref={popover}
-          role="dialog"
-          aria-label={`Calendario: ${etiqueta}`}
-          {...{ popover: "manual" }}
-          className="glass-popover calendario z-50 p-3"
-          style={{ position: "fixed", inset: "auto", margin: 0, top: posicion?.top ?? 0, left: posicion?.left ?? 0 }}
-        >
+      {abierto && (
+        <PopoverCalendario ancla={disparador} referencia={popover} etiqueta={etiqueta}>
           <div className="mb-2 flex items-center gap-1">
             <button
               type="button"
@@ -371,9 +326,8 @@ export function CampoFecha({ etiqueta, valor, alCambiar, min, max, error, ayuda,
               Hoy
             </button>
           </div>
-        </div>,
-          destino,
-        )}
+        </PopoverCalendario>
+      )}
     </div>
   );
 }

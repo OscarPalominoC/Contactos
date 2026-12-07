@@ -656,6 +656,8 @@ h1,
 /* Calendario: 7 columnas de 44 px (área táctil mínima) */
 .calendario {
   width: min(21.5rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1rem);
+  overflow-y: auto;
 }
 
 .calendario-select {
