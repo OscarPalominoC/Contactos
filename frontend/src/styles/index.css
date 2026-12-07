@@ -836,6 +836,22 @@ h1,
   vertical-align: top;
 }
 
+/* Columna de acciones fija a la derecha: en pantallas angostas el resto de la tabla se desplaza por debajo.
+   Fondo casi opaco para que el texto que pasa por detrás no se mezcle con los botones. */
+.tabla .columna-fija {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: -8px 0 12px -10px rgba(15, 23, 42, 0.45);
+}
+
+.dark .tabla .columna-fija {
+  background: rgba(18, 20, 28, 0.97);
+  box-shadow: -8px 0 12px -10px rgba(0, 0, 0, 0.8);
+}
+
 .tabla tbody tr:hover {
   background: rgba(100, 116, 139, 0.08);
 }
