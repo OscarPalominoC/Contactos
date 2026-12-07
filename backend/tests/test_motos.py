@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from apps.contactos.models import Contacto
 from apps.vehiculos.models import Linea, Moto
 from tests.conftest import ClienteApi
@@ -44,7 +46,7 @@ def test_tipo_desconocido_rechazado(api_usuario: ClienteApi, contacto: Contacto,
 
 
 def test_cilindraje_fuera_de_rango(api_usuario: ClienteApi, contacto: Contacto, linea: Linea) -> None:
-    for valor in (0, 2001):
+    for valor in (0, 20001):
         respuesta = api_usuario.post("/api/v1/motos", datos_moto(contacto, cilindraje=valor))
         assert respuesta.status_code == 422
         assert "cilindraje" in respuesta.json()["errors"]
@@ -62,3 +64,44 @@ def test_tipo_automovil(api_usuario: ClienteApi, contacto: Contacto, linea: Line
     assert respuesta.status_code == 201, respuesta.json()
     assert respuesta.json()["tipo_vehiculo"] == "automovil"
     assert Moto.objects.get(placa="XYZ98A").get_tipo_vehiculo_display() == "Automóvil"
+
+
+@pytest.mark.parametrize(
+    ("tipo", "nombre"),
+    [
+        ("camioneta", "Camioneta"),
+        ("bus", "Bus"),
+        ("microbus", "Microbús"),
+        ("buseta", "Buseta"),
+        ("tractocamion", "Tractocamión"),
+    ],
+)
+def test_tipos_de_vehiculo_grandes(
+    api_usuario: ClienteApi, contacto: Contacto, linea: Linea, tipo: str, nombre: str
+) -> None:
+    respuesta = api_usuario.post("/api/v1/motos", datos_moto(contacto, tipo_vehiculo=tipo))
+    assert respuesta.status_code == 201, respuesta.json()
+    assert Moto.objects.get(placa="XYZ98A").get_tipo_vehiculo_display() == nombre
+
+
+@pytest.mark.parametrize("valor", [2001, 20000])
+def test_cilindraje_mayor_a_2000(api_usuario: ClienteApi, contacto: Contacto, linea: Linea, valor: int) -> None:
+    respuesta = api_usuario.post("/api/v1/motos", datos_moto(contacto, cilindraje=valor))
+    assert respuesta.status_code == 201, respuesta.json()
+    assert respuesta.json()["cilindraje"] == valor
+
+
+def test_observacion_se_guarda_y_se_puede_editar(api_usuario: ClienteApi, contacto: Contacto, linea: Linea) -> None:
+    texto = "a" * 500
+    respuesta = api_usuario.post("/api/v1/motos", datos_moto(contacto, observacion=texto))
+    assert respuesta.status_code == 201, respuesta.json()
+    assert respuesta.json()["observacion"] == texto
+    respuesta = api_usuario.patch("/api/v1/motos/XYZ98A", {"observacion": "Vidrio roto"})
+    assert respuesta.status_code == 200, respuesta.json()
+    assert Moto.objects.get(placa="XYZ98A").observacion == "Vidrio roto"
+
+
+def test_observacion_de_mas_de_500_caracteres(api_usuario: ClienteApi, contacto: Contacto, linea: Linea) -> None:
+    respuesta = api_usuario.post("/api/v1/motos", datos_moto(contacto, observacion="a" * 501))
+    assert respuesta.status_code == 422
+    assert "observacion" in respuesta.json()["errors"]

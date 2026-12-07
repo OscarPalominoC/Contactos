@@ -99,6 +99,7 @@ export const motoSchema = z.object({
   modelo: texto,
   linea: texto,
   cilindraje: z.number().nullable().default(null),
+  observacion: z.string().default(""),
   nip_contacto: z.string().nullable(),
   nombre_contacto: z.string().nullable().optional(),
   nro_soat: texto,

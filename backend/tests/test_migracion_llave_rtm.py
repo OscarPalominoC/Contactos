@@ -11,7 +11,7 @@ from django.utils import timezone
 FIJAS = [
     ("abonos", "0006_una_linea_por_abono"),
     ("contactos", "0006_contacto_observaciones"),
-    ("vehiculos", "0004_tipo_automovil"),
+    ("vehiculos", "0005_moto_observacion_y_tipos"),
 ]
 ANTES = [("revisiones", "0002_revision_presentante"), *FIJAS]
 DESPUES = [("revisiones", "0003_rtm_llave_id"), *FIJAS]

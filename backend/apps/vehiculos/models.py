@@ -43,8 +43,13 @@ TIPOS_VEHICULO = [
     ("ciclomotor", "Ciclomotor"),
     ("mototriciclo", "Mototriciclo"),
     ("automovil", "Automóvil"),
+    ("camioneta", "Camioneta"),
+    ("bus", "Bus"),
+    ("microbus", "Microbús"),
+    ("buseta", "Buseta"),
+    ("tractocamion", "Tractocamión"),
 ]
-CILINDRAJE_MAXIMO = 2000
+CILINDRAJE_MAXIMO = 20000
 
 
 class Moto(Auditable):
@@ -56,6 +61,7 @@ class Moto(Auditable):
     modelo = models.CharField("modelo (año)", max_length=4, blank=True, default="")
     linea = models.CharField(max_length=100, blank=True, default="")
     cilindraje = models.PositiveIntegerField("cilindraje (c.c.)", null=True, blank=True)
+    observacion = models.CharField("observación", max_length=500, blank=True, default="")
     contacto = models.ForeignKey(
         "contactos.Contacto",
         on_delete=models.PROTECT,

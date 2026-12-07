@@ -226,6 +226,28 @@ describe("Ficha del contacto: agregar moto, RTM y SOAT", () => {
     expect(cuerpo(api.post)).toMatchObject({ placa: "NEW12A", nip_contacto: CONTACTO.nip, tipo_vehiculo: "motocicleta", cilindraje: 150 });
   });
 
+  it("ofrece vehículos grandes, acepta más de 2000 c.c. y envía la observación", async () => {
+    api.post.mockResolvedValueOnce({ data: { ...MOTO, placa: "NEW12A" } });
+    rutaFicha(CONTACTO.nip);
+    await userEvent.click(await screen.findByRole("button", { name: "Agregar moto" }));
+    const dialogo = screen.getByRole("dialog", { name: "Nueva moto" });
+    const tipo = within(dialogo).getByLabelText("Tipo de vehículo");
+    for (const nombre of ["Camioneta", "Bus", "Microbús", "Buseta", "Tractocamión", "Automóvil"]) {
+      expect(within(tipo).getByRole("option", { name: nombre })).toBeInTheDocument();
+    }
+    const observacion = within(dialogo).getByLabelText("Observación");
+    expect(observacion).toHaveAttribute("maxlength", "500");
+
+    await userEvent.type(within(dialogo).getByLabelText(/Placa/), "new12a");
+    await userEvent.selectOptions(tipo, "tractocamion");
+    await userEvent.selectOptions(within(dialogo).getByLabelText(/Marca/), await within(dialogo).findByRole("option", { name: "HONDA" }));
+    await userEvent.type(within(dialogo).getByLabelText("Cilindraje (c.c.)"), "12800");
+    await userEvent.type(observacion, "Sin espejo");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledOnce());
+    expect(cuerpo(api.post)).toMatchObject({ tipo_vehiculo: "tractocamion", cilindraje: 12800, observacion: "Sin espejo" });
+  });
+
   it("agregar RTM desde la fila de la moto: la placa llega fija y se ven los datos del propietario", async () => {
     api.post.mockResolvedValueOnce({ data: REVISION });
     rutaFicha(CONTACTO.nip);
@@ -382,6 +404,17 @@ describe("Detalle de la moto: agregar RTM y SOAT", () => {
       { ruta: "/motos/ABC12D" },
     );
   }
+
+  it("muestra la observación del vehículo", async () => {
+    responderGet({
+      "/motos/ABC12D": { ...MOTO, observacion: "Sin espejo derecho" },
+      "/revisiones": paginado([]),
+      "/soats": paginado([]),
+      "/llamadas-rtm": paginado([]),
+    });
+    rutaMoto();
+    expect(await screen.findByText("Sin espejo derecho")).toBeInTheDocument();
+  });
 
   it("agregar RTM deja la placa fija", async () => {
     rutaMoto();

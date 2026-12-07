@@ -197,6 +197,7 @@ export function PaginaDetalleMoto() {
               { termino: "Vencimiento RTM", valor: formatearFecha(datos.fecha_venc_rtmg) },
               { termino: "Vencimiento SOAT", valor: formatearFecha(datos.fecha_venc_soat) },
               { termino: "Actualizado", valor: formatearFechaHora(datos.actualizado_en) },
+              { termino: "Observación", valor: <span className="whitespace-pre-line break-words">{datos.observacion || "—"}</span> },
             ]}
           />
         </Tarjeta>
