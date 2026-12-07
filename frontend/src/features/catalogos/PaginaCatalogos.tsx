@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useSesion } from "../../app/sesion";
 import { AvisoError } from "../../components/ui/Aviso";
@@ -145,6 +145,11 @@ function SeccionLineas({ marca }: { marca: Marca | null }) {
   const guardar = useGuardar("lineas", lineaSchema, { alExito: () => setNueva(false) });
   const borrar = useEliminar("lineas", () => setBorrando(null));
   const errores = guardar.error?.erroresDeCampo() ?? {};
+  const seccion = useRef<HTMLDivElement>(null);
+  // En pantallas angostas esta tarjeta queda debajo de las marcas: al elegir una, se trae a la vista.
+  useEffect(() => {
+    if (marca) seccion.current?.scrollIntoView?.({ block: "nearest" });
+  }, [marca]);
   const columnas: Columna<Linea>[] = [
     { clave: "linea", titulo: "Línea", celda: (l) => l.linea, ordenable: "linea" },
     { clave: "marca", titulo: "Marca", celda: (l) => l.marca_nombre ?? l.marca },
@@ -162,66 +167,68 @@ function SeccionLineas({ marca }: { marca: Marca | null }) {
     },
   ];
   return (
-    <Tarjeta titulo={marca ? `Líneas de ${marca.nombre}` : "Líneas (todas las marcas)"}>
-      {marca && puede("vehiculos.add_linea") && (
-        <div className="mb-4">
-          <Boton
-            onClick={() => {
-              setLinea("");
-              guardar.reset();
-              setNueva(true);
-            }}
-            icono={<Plus aria-hidden="true" size={18} />}
-          >
-            Nueva línea de {marca.nombre}
-          </Boton>
-        </div>
-      )}
-      <TablaPaginada
-        titulo="Líneas"
-        columnas={columnas}
-        datos={lista.data}
-        cargando={lista.isFetching}
-        error={lista.error}
-        claveFila={(l) => l.linea}
-        pagina={lista.pagina}
-        alCambiarPagina={lista.setPagina}
-        orden={lista.orden}
-        alOrdenar={lista.setOrden}
-      />
-      <DialogoFormulario
-        abierto={nueva}
-        titulo="Nueva línea"
-        alCerrar={() => setNueva(false)}
-        alEnviar={() => marca && guardar.mutate({ linea, marca: marca.codigo })}
-        enviando={guardar.isPending}
-        error={guardar.error}
-      >
-        <CampoTexto etiqueta="Nombre de la línea" value={linea} onChange={(e) => setLinea(e.target.value)} error={errores.linea} obligatorio />
-      </DialogoFormulario>
-      <Confirmacion
-        abierto={borrando !== null}
-        titulo="Eliminar línea"
-        mensaje={
-          <>
-            <p>
-              ¿Eliminar la línea <strong>{borrando?.linea}</strong>? Esta acción no se puede deshacer. No se permite si tiene motos
-              asociadas.
-            </p>
-            <div className="mt-3">
-              <AvisoError error={borrar.error} />
-            </div>
-          </>
-        }
-        textoConfirmar="Eliminar"
-        cargando={borrar.isPending}
-        alConfirmar={() => borrando && borrar.mutate(borrando.linea)}
-        alCerrar={() => {
-          setBorrando(null);
-          borrar.reset();
-        }}
-      />
-    </Tarjeta>
+    <div ref={seccion}>
+      <Tarjeta titulo={marca ? `Líneas de ${marca.nombre}` : "Líneas (todas las marcas)"}>
+        {marca && puede("vehiculos.add_linea") && (
+          <div className="mb-4">
+            <Boton
+              onClick={() => {
+                setLinea("");
+                guardar.reset();
+                setNueva(true);
+              }}
+              icono={<Plus aria-hidden="true" size={18} />}
+            >
+              Nueva línea de {marca.nombre}
+            </Boton>
+          </div>
+        )}
+        <TablaPaginada
+          titulo="Líneas"
+          columnas={columnas}
+          datos={lista.data}
+          cargando={lista.isFetching}
+          error={lista.error}
+          claveFila={(l) => l.linea}
+          pagina={lista.pagina}
+          alCambiarPagina={lista.setPagina}
+          orden={lista.orden}
+          alOrdenar={lista.setOrden}
+        />
+        <DialogoFormulario
+          abierto={nueva}
+          titulo="Nueva línea"
+          alCerrar={() => setNueva(false)}
+          alEnviar={() => marca && guardar.mutate({ linea, marca: marca.codigo })}
+          enviando={guardar.isPending}
+          error={guardar.error}
+        >
+          <CampoTexto etiqueta="Nombre de la línea" value={linea} onChange={(e) => setLinea(e.target.value)} error={errores.linea} obligatorio />
+        </DialogoFormulario>
+        <Confirmacion
+          abierto={borrando !== null}
+          titulo="Eliminar línea"
+          mensaje={
+            <>
+              <p>
+                ¿Eliminar la línea <strong>{borrando?.linea}</strong>? Esta acción no se puede deshacer. No se permite si tiene motos
+                asociadas.
+              </p>
+              <div className="mt-3">
+                <AvisoError error={borrar.error} />
+              </div>
+            </>
+          }
+          textoConfirmar="Eliminar"
+          cargando={borrar.isPending}
+          alConfirmar={() => borrando && borrar.mutate(borrando.linea)}
+          alCerrar={() => {
+            setBorrando(null);
+            borrar.reset();
+          }}
+        />
+      </Tarjeta>
+    </div>
   );
 }
 

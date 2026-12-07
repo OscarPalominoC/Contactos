@@ -639,8 +639,11 @@ describe("Catálogos", () => {
     });
     api.post.mockResolvedValue({ data: { codigo: "KT", nombre: "KTM" } });
     api.delete.mockRejectedValueOnce(new ApiError({ type: "/problemas/conflicto", title: "Conflicto", status: 409, detail: "La marca tiene líneas o motos asociadas." }));
+    const desplazar = vi.fn();
+    Element.prototype.scrollIntoView = desplazar;
     renderizar(<PaginaCatalogos />);
     await userEvent.click(await screen.findByRole("button", { name: "HONDA" }));
+    expect(desplazar).toHaveBeenCalledWith({ block: "nearest" });
     expect(await screen.findByRole("heading", { name: "Líneas de HONDA" })).toBeInTheDocument();
     await waitFor(() =>
       expect(api.get).toHaveBeenCalledWith("/lineas", expect.objectContaining({ params: expect.objectContaining({ "filter[marca]": "HO" }) })),
