@@ -106,6 +106,14 @@ html {
   background-color: var(--fondo-base);
 }
 
+/* Pantallas de PC pequeñas: base de 15 px en lugar de 16. En porcentaje para respetar el tamaño de letra del
+   navegador; solo en pantalla, para no cambiar los impresos. */
+@media screen and (min-width: 40rem) and (max-width: 89.99rem) {
+  html {
+    font-size: 93.75%;
+  }
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -547,8 +555,9 @@ h1,
   background: rgba(18, 20, 28, 0.98);
 }
 
-/* Bajo 640 px solo se ve el logo; el nombre queda para lectores de pantalla */
-@media (max-width: 39.99rem) {
+/* Solo se ve el logo (el nombre queda para lectores de pantalla) bajo 640 px y entre 1280 y 1759 px, donde el
+   menú completo no cabe junto al nombre */
+@media (max-width: 39.99rem), (min-width: 80rem) and (max-width: 109.99rem) {
   .marca-texto {
     position: absolute;
     width: 1px;
@@ -615,6 +624,18 @@ h1,
 
   .enlace-nav[aria-current="page"]::after {
     background: #b71c1c;
+  }
+}
+
+/* Escritorio angosto: enlaces más juntos para que las diez opciones y las acciones quepan en el 90 % */
+@media (min-width: 80rem) and (max-width: 109.99rem) {
+  .nav-principal ul {
+    gap: 0;
+  }
+
+  .nav-principal .enlace-nav {
+    padding: 0 0.4375rem;
+    font-size: 0.875rem;
   }
 }
 

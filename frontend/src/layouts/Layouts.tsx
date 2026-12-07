@@ -115,7 +115,7 @@ export function AppLayout() {
 
       {/* Barra superior de vidrio: marca, navegación en texto (sin cajas) y acciones con icono */}
       <header className="glass-navbar sticky top-0 z-30 w-full">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 w-full items-center gap-2 px-3 sm:w-9/10 sm:gap-4 sm:px-0">
           <div className="flex shrink-0 items-center gap-2.5">
             <img src={archivoMarca("logo.png")} alt="" width={36} height={36} className="h-9 w-9 object-contain" />
             {/* En móvil solo se ve el logo; el nombre sigue disponible para lectores de pantalla */}
@@ -168,7 +168,7 @@ export function AppLayout() {
       </header>
 
       {/* Contenido principal */}
-      <main id="contenido" ref={principal} tabIndex={-1} className="relative z-10 flex-1 p-4 lg:p-8 max-w-7xl mx-auto w-full outline-none">
+      <main id="contenido" ref={principal} tabIndex={-1} className="relative z-10 mx-auto w-full flex-1 p-4 outline-none sm:w-9/10 sm:px-0 lg:py-8">
         {aviso && (
           <div data-aviso-inactividad className="mb-4">
             <Aviso tipo="info">
