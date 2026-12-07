@@ -2,6 +2,7 @@ import { Cake, ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { cumpleanos, diasDelMesCumpleanos, hoyBogota, MESES } from "../../utils/formatters";
+import { PopoverCalendario } from "./PopoverCalendario";
 
 const DIAS_SEMANA = [
   { corto: "lu", largo: "lunes" },
@@ -51,6 +52,7 @@ export function CampoCumpleanos({ etiqueta, dia, mes, alCambiar, error, ayuda, a
   const raiz = useRef<HTMLDivElement>(null);
   const disparador = useRef<HTMLButtonElement>(null);
   const cuadricula = useRef<HTMLTableElement>(null);
+  const popover = useRef<HTMLDivElement>(null);
   const [abierto, setAbierto] = useState(false);
   const [enfoque, setEnfoque] = useState<DiaMes>({ mes: 1, dia: 1 });
   const [debeEnfocar, setDebeEnfocar] = useState(false);
@@ -80,7 +82,8 @@ export function CampoCumpleanos({ etiqueta, dia, mes, alCambiar, error, ayuda, a
   useEffect(() => {
     if (!abierto) return;
     const alPulsar = (evento: MouseEvent) => {
-      if (raiz.current && !raiz.current.contains(evento.target as Node)) cerrar(false);
+      const destino = evento.target as Node;
+      if (raiz.current && !raiz.current.contains(destino) && !popover.current?.contains(destino)) cerrar(false);
     };
     document.addEventListener("mousedown", alPulsar);
     return () => document.removeEventListener("mousedown", alPulsar);
@@ -174,7 +177,7 @@ export function CampoCumpleanos({ etiqueta, dia, mes, alCambiar, error, ayuda, a
       )}
 
       {abierto && (
-        <div role="dialog" aria-label={`Calendario: ${etiqueta}`} className="glass-popover calendario absolute top-full left-0 z-50 mt-2 p-3">
+        <PopoverCalendario ancla={disparador} referencia={popover} etiqueta={etiqueta}>
           <div className="mb-2 flex items-center justify-between gap-1">
             <button type="button" className="calendario-nav" aria-label="Mes anterior" disabled={enfoque.mes === 1} onClick={() => cambiarMes(-1)}>
               <ChevronLeft aria-hidden="true" size={18} />
@@ -230,7 +233,7 @@ export function CampoCumpleanos({ etiqueta, dia, mes, alCambiar, error, ayuda, a
               Limpiar
             </button>
           </div>
-        </div>
+        </PopoverCalendario>
       )}
     </div>
   );
